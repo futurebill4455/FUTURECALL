@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0E1726">
+  <title>FUTURE SHIELD WORK FLOW</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Manrope', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            display: ['Cormorant Garamond', 'Georgia', 'serif']
+          },
+          colors: { canvas: '#F4F0E6', brand: '#0E1726', gold: '#C4A46A', ink: '#0E1726' },
+          boxShadow: {
+            card: '0 1px 1px rgba(14,23,38,.04), 0 18px 40px rgba(14,23,38,.08)',
+            gold: '0 10px 30px rgba(196,164,106,.28)'
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.js"></script>
+  <style>
+    html, body { min-height: 100%; background: #F4F0E6; }
+    body { font-family: Manrope, ui-sans-serif, system-ui, sans-serif; color: #0E1726; }
+    .safe-bottom { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+    .skeleton { background: linear-gradient(90deg, #e7e0d2 25%, #f6f1e7 37%, #e7e0d2 63%); background-size: 400% 100%; animation: shimmer 1.2s ease infinite; }
+    @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+    .toast-enter { animation: toastIn .22s ease; }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    details > summary { list-style: none; }
+    details > summary::-webkit-details-marker { display: none; }
+    .gold-line { height: 1px; background: linear-gradient(90deg, transparent, #C4A46A, transparent); }
+    .premium-input, .field { background: #fff; border: 1px solid #e4dccb; }
+    .premium-input:focus, .field:focus { outline: none; box-shadow: 0 0 0 3px rgba(196,164,106,.28); border-color: #C4A46A; }
+    .field { width: 100%; border-radius: 0.75rem; padding: 0.65rem 0.85rem; font-size: 0.875rem; }
+    .btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; border-radius: 0.75rem; background: #0E1726; color: #C4A46A; font-weight: 700; padding: 0.65rem 0.95rem; }
+    .btn-primary:hover { background: #000; }
+    .btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; border-radius: 0.75rem; border: 1px solid #e7dfd0; background: #fff; color: #0E1726; font-weight: 600; padding: 0.65rem 0.95rem; }
+    .btn-ghost:hover { background: #f7f3ea; }
+    .panel { border-radius: 1.15rem; background: #fff; box-shadow: 0 1px 1px rgba(14,23,38,.04), 0 18px 40px rgba(14,23,38,.08); border: 1px solid #e7dfd0; }
+    .page-kicker { font-size: 11px; letter-spacing: 0.22em; color: #C4A46A; font-weight: 700; }
+    .page-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 2rem; line-height: 1; margin-top: 0.25rem; }
+    .table-wrap { overflow-x: auto; }
+    .data-table { width: 100%; font-size: 0.875rem; }
+    .data-table th { text-align: left; font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: #7a7264; padding: 0.85rem 0.9rem; background: #f7f3ea; }
+    .data-table td { padding: 0.85rem 0.9rem; border-top: 1px solid #efe8d8; }
+    .tab-chip { flex-shrink: 0; border-radius: 999px; padding: 0.4rem 0.85rem; font-size: 0.875rem; font-weight: 600; }
+    .tab-chip-on { background: #0E1726; color: #C4A46A; }
+    .tab-chip-off { background: #f3eee3; color: #5c564c; }
+  </style>
+</head>
+<body class="bg-canvas text-ink antialiased">
+  <div id="toasts" class="fixed z-[90] inset-x-0 top-16 flex flex-col items-center gap-2 px-3 pointer-events-none"></div>
+  <div id="idle-banner" class="hidden fixed z-[85] inset-x-0 top-0"></div>
+  <div id="modal-root"></div>
+  <div id="root"></div>
+
+<script>
+// Paste your Supabase values here
+const URL_ = 'https://YOUR-PROJECT.supabase.co';
+const KEY = 'YOUR-ANON-PUBLIC-KEY'; // never the service_role key
+const db = supabase.createClient(URL_, KEY);
+
+const STATUS = ['New','No Answer','Interested','Follow Up','Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call'];
+const CLOSED = new Set(['Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call']);
+const TABS = ['Today','New','Follow Up','Upcoming','Closed','All'];
+const PAGE = 50;
+const REMEMBER_KEY = 'crm_username';
+const TEMP_PASSWORD = 'Temp@1234';
+const APP_NAME = 'FUTURE SHIELD WORK FLOW';
+const DAYS = [['1','Mon'],['2','Tue'],['3','Wed'],['4','Thu'],['5','Fri'],['6','Sat'],['0','Sun']];
+const WA_TEMPLATES = [
+  { id: 'follow', label: 'Follow up', text: 'Hi {name}, following up on {product}. Do you have a minute to talk?' },
+  { id: 'intro', label: 'Introduction', text: 'Hi {name}, this is {caller}. I am calling about {product}. When is a good time to speak?' },
+  { id: 'remind', label: 'Reminder', text: 'Hi {name}, a reminder about our follow-up for {product}. Please let me know a convenient time.' },
+  { id: 'thanks', label: 'Thank you', text: 'Hi {name}, thank you for your time today regarding {product}. I will share the next steps shortly.' }
+];
+const BADGE = {
+  'New': 'bg-blue-50 text-blue-700 ring-blue-200',
+  'No Answer': 'bg-slate-100 text-slate-700 ring-slate-200',
+  'Interested': 'bg-[#f7f1e4] text-ink ring-[#eadfc8]',
+  'Follow Up': 'bg-amber-50 text-amber-800 ring-amber-200',
+  'Closed - Sold': 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+  'Closed - Not Interested': 'bg-zinc-100 text-zinc-600 ring-zinc-200',
+  'Wrong Number': 'bg-orange-50 text-orange-700 ring-orange-200',
+  'Do Not Call': 'bg-rose-50 text-rose-700 ring-rose-200'
+};
+const ATT_BADGE = {
+  Present: 'bg-emerald-50 text-emerald-700',
+  Late: 'bg-amber-50 text-amber-800',
+  'Half Day': 'bg-orange-50 text-orange-700',
+  Absent: 'bg-rose-50 text-rose-700',
+  Approved: 'bg-[#f7f1e4] text-ink'
+};
+const DEFAULT_SETTINGS = { shift_start: '09:30:00', shift_end: '18:30:00', working_days: [1,2,3,4,5,6], idle_timeout_min: 15, grace_min: 15, idle_sound: true };
+
+const root = document.getElementById('root');
+const modalRoot = document.getElementById('modal-root');
+const toastBox = document.getElementById('toasts');
+const idleBanner = document.getElementById('idle-banner');
+
+let me = null;
+let leads = [];
+let users = [];
+let callRows = [];
+let attendance = [];
+let activity = [];
+let settings = { ...DEFAULT_SETTINGS };
+let tab = 'Today';
+let q = '';
+let statusFilter = '';
+let productFilter = '';
+let callerFilter = '';
+let visibleCount = PAGE;
+let selected = new Set();
+let expanded = new Set();
+let historyOpen = new Set();
+let historyCache = {};
+let reportPeriod = 'Today';
+let importDraft = { text: '', mode: 'split', one: '', selectedCallers: [] };
+let loading = false;
+let searchTimer = null;
+let configured = !URL_.includes('YOUR-PROJECT') && !KEY.includes('YOUR-ANON');
+let view = 'leads';
+let loginMode = 'user';
+let userQuery = '';
+let userStatus = '';
+let userRole = '';
+let attDate = '';
+let attMonth = '';
+let lastActivity = Date.now();
+let idleOpen = false;
+let idleTimer = null;
+let syncTimer = null;
+let loginMarked = false;
+let sidebarOpen = true;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const closed = (l) => CLOSED.has(l.status);
+const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+const digits = (p) => String(p || '').replace(/\D/g, '');
+const tenDigit = (p) => { const d = digits(p); return d.length === 12 && d.startsWith('91') ? d.slice(2) : d.length === 11 && d.startsWith('0') ? d.slice(1) : d; };
+const waNumber = (p) => { const d = tenDigit(p); return d.length === 10 ? '91' + d : digits(p); };
+const displayName = (u) => (u && (u.full_name || u.username)) || 'User';
+const userName = (id) => displayName(users.find((u) => u.id === id)) || (id === me?.id ? displayName(me) : 'Unassigned');
+const products = () => [...new Set(leads.map((l) => l.product).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+const callers = () => users.filter((u) => u.active && u.role === 'caller');
+const icons = () => { if (window.lucide) lucide.createIcons(); };
+const initials = (name) => String(name || 'U').split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+
+function istParts(d = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23'
+  }).formatToParts(d);
+  const get = (t) => parts.find((p) => p.type === t)?.value;
+  return { date: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}`, weekday: get('weekday'), hour: Number(get('hour')), minute: Number(get('minute')) };
+}
+const todayStr = () => istParts().date;
+const overdue = (l) => !closed(l) && l.follow_up && l.follow_up < todayStr();
+const addDays = (n) => {
+  const [y, m, d] = todayStr().split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + n));
+  return dt.toISOString().slice(0, 10);
+};
+const nextWeek = () => addDays(7);
+const hhmm = (t) => String(t || '').slice(0, 5);
+const mins = (t) => { const [h, m] = hhmm(t).split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+function weekdayNum(label) { return { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[label] ?? 0; }
+function workingDays() { return (settings.working_days || DEFAULT_SETTINGS.working_days).map(Number); }
+function inWorkingHours() {
+  const p = istParts();
+  if (!workingDays().includes(weekdayNum(p.weekday))) return false;
+  const nowM = p.hour * 60 + p.minute;
+  return nowM >= mins(settings.shift_start) && nowM <= mins(settings.shift_end);
+}
+function hoursLabel() {
+  if (!workingDays().includes(weekdayNum(istParts().weekday))) return 'Off day';
+  return inWorkingHours() ? 'Working hours' : 'Outside Working Hours';
+}
+
+function toast(message, type = 'info') {
+  const styles = { success: 'bg-emerald-700 text-white', error: 'bg-rose-600 text-white', info: 'bg-ink text-gold', warn: 'bg-amber-600 text-white' };
+  const el = document.createElement('div');
+  el.className = `toast-enter pointer-events-auto max-w-md w-full rounded-xl px-4 py-3 text-sm font-medium shadow-lg ${styles[type] || styles.info}`;
+  el.textContent = message;
+  toastBox.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .2s'; setTimeout(() => el.remove(), 220); }, 3400);
+}
+function fail(error, fallback = 'Something went wrong') {
+  const msg = error?.message || fallback;
+  toast(msg, 'error');
+  throw error instanceof Error ? error : new Error(msg);
+}
+const ok = (r) => { if (r.error) fail(r.error); return r.data; };
+
+function closeModal() { modalRoot.innerHTML = ''; }
+function openModal(html) {
+  modalRoot.innerHTML = `
+    <div class="fixed inset-0 z-[80] flex items-end sm:items-center justify-center">
+      <button class="absolute inset-0 bg-ink/50" onclick="closeModal()" aria-label="Close"></button>
+      <div class="relative w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] bg-white shadow-2xl ring-1 ring-[#e7dfd0]">${html}</div>
+    </div>`;
+  icons();
+}
+function confirmModal({ title, body, confirmLabel = 'Confirm', danger = false, onConfirm }) {
+  window.__confirmAction = onConfirm;
+  openModal(`
+    <div class="p-5">
+      <h2 class="text-lg font-semibold">${esc(title)}</h2>
+      <div class="mt-2 text-sm text-slate-600">${body}</div>
+      <div class="mt-4 flex gap-2">
+        <button onclick="closeModal()" class="btn-ghost flex-1">Cancel</button>
+        <button onclick="runConfirm()" class="flex-1 rounded-xl ${danger ? 'bg-rose-600 text-white' : 'bg-ink text-gold'} py-2.5 font-semibold">${esc(confirmLabel)}</button>
+      </div>
+    </div>`);
+}
+async function runConfirm() {
+  const fn = window.__confirmAction;
+  closeModal();
+  if (fn) await fn();
+}
+
+async function fetchAll(table, orderCol) {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    let query = db.from(table).select().range(from, from + 999);
+    if (orderCol) query = query.order(orderCol, { ascending: !['at', 'work_date'].includes(orderCol) });
+    const page = ok(await query);
+    rows.push(...page);
+    if (page.length < 1000) break;
+  }
+  return rows;
+}
+
+async function invokeAdmin(body) {
+  const { data, error } = await db.functions.invoke('admin-users', { body });
+  if (error) {
+    toast('Deploy the admin-users Edge Function to manage Auth users. ' + (error.message || ''), 'error');
+    throw error;
+  }
+  if (data?.error) { toast(data.error, 'error'); throw new Error(data.error); }
+  return data;
+}
+
+function loginView(errorText) {
+  stopTrackers();
+  me = null;
+  const remembered = localStorage.getItem(REMEMBER_KEY) || '';
+  root.innerHTML = `
+    <div class="min-h-screen bg-ink lg:grid lg:grid-cols-2">
+      <section class="hidden lg:flex flex-col justify-between p-12 text-white relative overflow-hidden">
+        <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(196,164,106,.22),transparent_42%),radial-gradient(circle_at_bottom_right,rgba(196,164,106,.12),transparent_36%)]"></div>
+        <div class="relative">
+          <div class="inline-flex items-center gap-3">
+            <div class="h-12 w-12 rounded-2xl border border-gold/40 bg-white/5 flex items-center justify-center text-gold shadow-gold">
+              <i data-lucide="shield" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <div class="text-[11px] tracking-[0.28em] text-gold font-semibold">PRIVATE WORKSPACE</div>
+              <div class="font-display text-3xl leading-none mt-1">Future Shield</div>
+            </div>
+          </div>
+        </div>
+        <div class="relative max-w-md">
+          <div class="gold-line mb-6"></div>
+          <h1 class="font-display text-5xl leading-tight">FUTURE SHIELD<br>WORK FLOW</h1>
+          <p class="mt-4 text-white/70 text-base leading-relaxed">A refined command center for calling teams, attendance, and daily follow-through.</p>
+        </div>
+        <div class="relative text-xs tracking-[0.22em] text-gold/80">SECURE · PRECISE · ACCOUNTABLE</div>
+      </section>
+      <section class="min-h-screen flex items-center justify-center p-4 sm:p-8 bg-canvas">
+      <div class="w-full max-w-md">
+        <div class="text-center mb-5 lg:hidden">
+          <div class="mx-auto mb-3 h-12 w-12 rounded-2xl bg-ink text-gold flex items-center justify-center shadow-gold">
+            <i data-lucide="shield" class="w-6 h-6"></i>
+          </div>
+          <h1 class="font-display text-[2rem] leading-tight tracking-tight">FUTURE SHIELD WORK FLOW</h1>
+          <p class="mt-1 text-sm text-slate-500">Premium calling operations for admin and field teams.</p>
+        </div>
+        <form id="login-form" class="rounded-[28px] bg-white p-5 sm:p-7 shadow-card ring-1 ring-[#e7dfd0]">
+          <div class="mb-5">
+            <div class="text-[11px] tracking-[0.22em] text-gold font-semibold">SIGN IN</div>
+            <div class="font-display text-3xl mt-1">Welcome back</div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mb-4 p-1 rounded-2xl bg-[#f3eee3]">
+            <button type="button" onclick="setLoginMode('admin')" class="rounded-xl py-2 text-sm font-semibold ${loginMode === 'admin' ? 'bg-ink text-gold shadow-sm' : 'text-slate-500'}">Admin</button>
+            <button type="button" onclick="setLoginMode('user')" class="rounded-xl py-2 text-sm font-semibold ${loginMode === 'user' ? 'bg-ink text-gold shadow-sm' : 'text-slate-500'}">User</button>
+          </div>
+          ${!configured ? `<div class="mb-4 rounded-xl bg-amber-50 text-amber-800 text-sm px-3 py-2 ring-1 ring-amber-200">Supabase is not connected yet. In <code>index.html</code>, replace <code>URL_</code> with your Project URL and <code>KEY</code> with the anon public key, then refresh this page.</div>` : ''}
+          <div class="mb-4 rounded-xl bg-[#f7f1e4] text-ink text-sm px-3 py-2 ring-1 ring-[#eadfc8]">
+            Temporary password: <b>${TEMP_PASSWORD}</b>
+            <div class="mt-1 text-xs text-slate-600">Admin <b>admin</b> · User <b>anu</b>. Create these users in Supabase first.</div>
+            <button type="button" id="fill-temp" class="mt-1.5 text-xs font-semibold underline">Fill temporary login</button>
+          </div>
+          <div id="login-error" class="${errorText ? '' : 'hidden'} mb-4 rounded-xl bg-rose-50 text-rose-700 text-sm px-3 py-2 ring-1 ring-rose-200">${esc(errorText || '')}</div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Username</label>
+          <input id="login-user" value="${esc(remembered)}" autocomplete="username" class="premium-input w-full rounded-xl px-3 py-3 text-base" placeholder="${loginMode === 'admin' ? 'admin' : 'anu'}">
+          <p class="mt-1 mb-3 text-xs text-slate-500">@crm.local is appended automatically</p>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
+          <div class="relative mb-3">
+            <input id="login-pass" type="password" autocomplete="current-password" class="premium-input w-full rounded-xl px-3 py-3 pr-12 text-base" placeholder="Enter password">
+            <button type="button" id="toggle-pass" class="absolute inset-y-0 right-0 px-3 text-slate-500" aria-label="Show password"><i data-lucide="eye" class="w-5 h-5"></i></button>
+          </div>
+          <label class="flex items-center gap-2 text-sm text-slate-600 mb-4 whitespace-nowrap">
+            <input id="remember-user" type="checkbox" class="rounded border-slate-300" ${remembered ? 'checked' : ''}> Remember username
+          </label>
+          <button id="login-btn" class="w-full rounded-xl bg-ink hover:bg-black text-gold font-semibold py-3 flex items-center justify-center gap-2 shadow-gold">
+            <span id="login-label">Sign in as ${loginMode === 'admin' ? 'Admin' : 'User'}</span>
+            <svg id="login-spin" class="hidden h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>
+          </button>
+        </form>
+      </div>
+      </section>
+    </div>`;
+  icons();
+  const pass = $('login-pass');
+  $('fill-temp').onclick = () => {
+    $('login-user').value = loginMode === 'admin' ? 'admin' : 'anu';
+    pass.value = TEMP_PASSWORD;
+  };
+  $('toggle-pass').onclick = () => {
+    const show = pass.type === 'password';
+    pass.type = show ? 'text' : 'password';
+    $('toggle-pass').setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    $('toggle-pass').innerHTML = `<i data-lucide="${show ? 'eye-off' : 'eye'}" class="w-5 h-5"></i>`;
+    icons();
+  };
+  $('login-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const username = $('login-user').value.trim().toLowerCase();
+    const password = pass.value;
+    const err = $('login-error');
+    err.classList.add('hidden');
+    if (!username || !password) {
+      err.textContent = 'Enter username and password.';
+      err.classList.remove('hidden');
+      return;
+    }
+    if (!configured) {
+      err.textContent = 'Supabase is not connected. Paste your Project URL and anon key into URL_ and KEY in index.html, then refresh.';
+      err.classList.remove('hidden');
+      return;
+    }
+    $('login-btn').disabled = true;
+    $('login-label').textContent = 'Signing in';
+    $('login-spin').classList.remove('hidden');
+    const { error } = await db.auth.signInWithPassword({ email: username + '@crm.local', password });
+    if (error) {
+      $('login-btn').disabled = false;
+      $('login-label').textContent = 'Sign in as ' + (loginMode === 'admin' ? 'Admin' : 'User');
+      $('login-spin').classList.add('hidden');
+      const raw = error.message || 'Invalid username or password.';
+      err.textContent = /failed to fetch|networkerror|load failed/i.test(raw)
+        ? 'Could not reach Supabase. Check the Project URL, internet connection, and that the project is not paused.'
+        : raw;
+      err.classList.remove('hidden');
+      return;
+    }
+    if ($('remember-user').checked) localStorage.setItem(REMEMBER_KEY, username);
+    else localStorage.removeItem(REMEMBER_KEY);
+    start();
+  };
+}
+function setLoginMode(mode) { loginMode = mode; loginView(); }
+
+async function start() {
+  const { data } = await db.auth.getSession();
+  if (!data.session) return loginView();
+  const profile = await db.from('profiles').select().eq('id', data.session.user.id).single();
+  if (profile.error) {
+    await db.auth.signOut();
+    return loginView(profile.error.message);
+  }
+  me = profile.data;
+  if (!me.active) {
+    await db.auth.signOut();
+    return loginView('Account not active. Ask an admin to activate it.');
+  }
+  if (loginMode === 'admin' && me.role !== 'admin') toast('Signed in as caller. Opening the caller workspace.', 'info');
+  view = me.role === 'admin' ? 'leads' : 'leads';
+  attDate = todayStr();
+  attMonth = todayStr().slice(0, 7);
+  renderShell();
+  await load();
+  await markLoginAttendance();
+  startTrackers();
+}
+
+function navItems() {
+  if (me.role === 'admin') {
+    return [
+      ['leads', 'Leads', 'phone'],
+      ['users', 'Users', 'users'],
+      ['attendance', 'Attendance', 'calendar-check'],
+      ['team', 'Team', 'trophy'],
+      ['settings', 'Hours', 'clock']
+    ];
+  }
+  return [['leads', 'Workspace', 'phone'], ['attendance', 'My day', 'calendar-check']];
+}
+
+function renderShell() {
+  const items = navItems();
+  root.innerHTML = `
+    <div class="min-h-screen lg:flex bg-canvas">
+      <aside class="hidden lg:flex lg:flex-col ${sidebarOpen ? 'w-64' : 'w-20'} bg-ink text-white sticky top-0 h-screen p-3">
+        <div class="flex items-center gap-3 px-2 py-3">
+          <div class="h-10 w-10 rounded-2xl border border-gold/40 text-gold flex items-center justify-center"><i data-lucide="shield" class="w-5 h-5"></i></div>
+          ${sidebarOpen ? '<div><div class="text-[10px] tracking-[0.22em] text-gold">FUTURE SHIELD</div><div class="font-display text-xl leading-none">Work Flow</div></div>' : ''}
+        </div>
+        <div class="gold-line mx-2 my-2"></div>
+        <nav class="mt-3 space-y-1 flex-1">
+          ${items.map(([id, label, icon]) => `<button onclick="setView('${id}')" class="w-full flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium ${view === id ? 'bg-white/10 text-gold' : 'text-white/70 hover:bg-white/5 hover:text-white'}"><i data-lucide="${icon}" class="w-4 h-4"></i>${sidebarOpen ? label : ''}</button>`).join('')}
+        </nav>
+        <button onclick="toggleSidebar()" class="rounded-xl border border-white/10 px-3 py-2 text-sm text-white/70">${sidebarOpen ? 'Collapse' : '»'}</button>
+      </aside>
+      <div class="flex-1 min-w-0">
+        <header class="sticky top-0 z-40 border-b border-[#e7dfd0] bg-[#f7f3ea]/90 backdrop-blur">
+          <div class="px-3 sm:px-5 py-3">
+            <div class="flex items-center gap-2">
+              <div class="lg:hidden h-9 w-9 rounded-xl bg-ink text-gold flex items-center justify-center"><i data-lucide="shield" class="w-4 h-4"></i></div>
+              <div class="h-9 w-9 rounded-full bg-ink text-gold flex items-center justify-center text-xs font-bold">${esc(initials(displayName(me)))}</div>
+              <div class="min-w-0 flex-1">
+                <div class="font-semibold leading-tight truncate">${esc(displayName(me))}</div>
+                <div class="text-xs text-slate-500 truncate lg:hidden">${esc(APP_NAME)}</div>
+                <div class="text-xs text-slate-500 truncate hidden lg:block">${esc(me.username)} · ${esc(APP_NAME)}</div>
+              </div>
+              <button onclick="load()" class="inline-flex items-center gap-1 rounded-xl border border-[#e7dfd0] bg-white px-2.5 py-2 text-sm text-slate-700" title="Refresh">
+                <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              </button>
+              <button onclick="logout()" class="rounded-xl bg-ink text-gold px-3 py-2 text-sm font-medium">Logout</button>
+            </div>
+            <div class="mt-2 flex flex-wrap items-center gap-2">
+              <span class="rounded-full px-2.5 py-1 text-xs font-semibold ${me.role === 'admin' ? 'bg-ink text-gold' : 'bg-white text-ink ring-1 ring-[#e7dfd0]'}">${me.role === 'admin' ? 'Admin' : 'Caller'}</span>
+              <span id="hours-pill" class="inline-flex rounded-full px-2 py-1 text-[11px] sm:text-xs font-semibold ${inWorkingHours() ? 'bg-emerald-50 text-emerald-700' : 'bg-white text-slate-600 ring-1 ring-[#e7dfd0]'}">${hoursLabel()}</span>
+            </div>
+          </div>
+        </header>
+        <main id="main" class="px-3 sm:px-5 py-5 safe-bottom lg:pb-8"></main>
+      </div>
+    </div>
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#e7dfd0] bg-[#f7f3ea]/95 backdrop-blur grid" style="grid-template-columns: repeat(${items.length}, minmax(0,1fr))">
+      ${items.map(([id, label, icon]) => `<button onclick="setView('${id}')" class="py-2.5 text-[11px] font-medium ${view === id ? 'text-ink' : 'text-slate-500'}"><i data-lucide="${icon}" class="w-4 h-4 mx-auto mb-0.5 ${view === id ? 'text-gold' : ''}"></i>${label}</button>`).join('')}
+    </nav>`;
+  icons();
+  renderMain();
+}
+function toggleSidebar() { sidebarOpen = !sidebarOpen; renderShell(); }
+function setView(next) { view = next; renderShell(); }
+
+async function load() {
+  if (!me) return;
+  loading = true;
+  renderMain(true);
+  try {
+    leads = await fetchAll('leads', 'id');
+    users = ok(await db.from('profiles').select().order('username'));
+    const settingsRes = await db.from('crm_settings').select().eq('id', 1).maybeSingle();
+    if (!settingsRes.error && settingsRes.data) settings = settingsRes.data;
+    if (me.role === 'admin') {
+      callRows = await fetchAll('calls', 'at');
+      try { attendance = await fetchAll('attendance', 'work_date'); }
+      catch (e) { attendance = []; toast('Run migration.sql to enable attendance.', 'warn'); }
+      const logs = await db.from('activity_logs').select().order('at', { ascending: false }).limit(200);
+      activity = logs.error ? [] : (logs.data || []);
+    } else {
+      callRows = [];
+      const mine = await db.from('attendance').select().eq('user_id', me.id).order('work_date', { ascending: false }).limit(40);
+      attendance = mine.error ? [] : (mine.data || []);
+    }
+    historyCache = {};
+  } catch (e) {
+    loading = false;
+    renderMain();
+    return;
+  }
+  loading = false;
+  renderMain();
+}
+
+function renderMain(skel) {
+  const main = $('main');
+  if (!main) return;
+  if (skel || loading) {
+    main.innerHTML = `<div class="grid grid-cols-2 lg:grid-cols-3 gap-3">${Array.from({ length: 6 }).map(() => `<div class="panel p-4"><div class="skeleton h-3 w-16 rounded mb-3"></div><div class="skeleton h-7 w-20 rounded"></div></div>`).join('')}</div>`;
+    return;
+  }
+  if (view === 'users' && me.role === 'admin') return renderUsers(main);
+  if (view === 'attendance') return renderAttendance(main);
+  if (view === 'settings' && me.role === 'admin') return renderSettings(main);
+  if (view === 'team' && me.role === 'admin') return renderTeam(main);
+  renderLeads(main);
+}
+
+function renderLeads(main) {
+  main.innerHTML = `
+    <div id="kpis" class="grid grid-cols-2 lg:grid-cols-6 gap-2 sm:gap-3 mb-4"></div>
+    <div class="mb-4">
+      <div class="text-[11px] tracking-[0.22em] text-gold font-semibold">OPERATIONS</div>
+      <h2 class="font-display text-3xl leading-none mt-1">${me.role === 'admin' ? 'Lead command' : 'Caller workspace'}</h2>
+    </div>
+    <div class="panel p-3 sm:p-4 mb-3">
+      <div id="tabs" class="flex gap-2 overflow-x-auto pb-2"></div>
+      <div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <label class="relative sm:col-span-2 lg:col-span-1">
+          <i data-lucide="search" class="w-4 h-4 absolute left-3 top-3.5 text-slate-400"></i>
+          <input id="search" class="field pl-9" placeholder="Search name, phone, place, product">
+        </label>
+        <select id="filter-status" class="field"></select>
+        <select id="filter-product" class="field"></select>
+        <select id="filter-caller" class="field ${me.role === 'admin' ? '' : 'hidden'}"></select>
+      </div>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button onclick="openAddLead()" class="btn-primary text-sm"><i data-lucide="plus" class="w-4 h-4"></i> Add lead</button>
+        ${me.role === 'admin' ? `<button onclick="exportCsv()" class="btn-ghost text-sm"><i data-lucide="download" class="w-4 h-4"></i> Export CSV</button>` : ''}
+      </div>
+    </div>
+    ${me.role === 'admin' ? `<details class="panel p-3 sm:p-4 mb-3"><summary class="cursor-pointer font-semibold">Import leads</summary><div id="import-box" class="mt-3"></div></details>` : ''}
+    <div id="bulk-bar" class="hidden sticky top-[61px] z-30 mb-3 rounded-2xl bg-ink text-gold p-3 shadow-lg"></div>
+    <div id="list-meta" class="text-sm text-slate-500 mb-2"></div>
+    <div id="lead-list"></div>`;
+  icons();
+  fillFilters();
+  renderKpis();
+  renderTabs();
+  if (me.role === 'admin') renderImport();
+  renderList();
+  $('search').value = q;
+  $('search').oninput = () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { q = $('search').value; visibleCount = PAGE; renderList(); }, 220);
+  };
+  $('filter-status').onchange = () => { statusFilter = $('filter-status').value; visibleCount = PAGE; renderList(); };
+  $('filter-product').onchange = () => { productFilter = $('filter-product').value; visibleCount = PAGE; renderList(); };
+  $('filter-caller').onchange = () => { callerFilter = $('filter-caller').value; visibleCount = PAGE; renderList(); };
+}
+
+function fillFilters() {
+  const status = $('filter-status');
+  if (!status) return;
+  status.innerHTML = `<option value="">All statuses</option>` + STATUS.map((s) => `<option ${s === statusFilter ? 'selected' : ''}>${esc(s)}</option>`).join('');
+  $('filter-product').innerHTML = `<option value="">All products</option>` + products().map((p) => `<option ${p === productFilter ? 'selected' : ''}>${esc(p)}</option>`).join('');
+  if (me.role === 'admin') {
+    $('filter-caller').innerHTML = `<option value="">All callers</option><option value="none" ${callerFilter === 'none' ? 'selected' : ''}>Unassigned</option>` +
+      users.map((u) => `<option value="${esc(u.id)}" ${callerFilter === u.id ? 'selected' : ''}>${esc(displayName(u))}</option>`).join('');
+  }
+}
+
+function tabMatch(l, name = tab) {
+  const today = todayStr();
+  return {
+    Today: !closed(l) && l.follow_up && l.follow_up <= today,
+    New: l.status === 'New',
+    'Follow Up': l.status === 'Follow Up',
+    Upcoming: !closed(l) && l.follow_up > today,
+    Closed: closed(l),
+    All: true
+  }[name];
+}
+function filtered() {
+  const needle = q.trim().toLowerCase();
+  return leads.filter((l) => {
+    if (!tabMatch(l)) return false;
+    if (statusFilter && l.status !== statusFilter) return false;
+    if (productFilter && l.product !== productFilter) return false;
+    if (callerFilter === 'none' && l.assigned_to) return false;
+    if (callerFilter && callerFilter !== 'none' && l.assigned_to !== callerFilter) return false;
+    if (!needle) return true;
+    return [l.name, l.phone, l.place, l.product].join(' ').toLowerCase().includes(needle);
+  }).sort((a, b) => (a.follow_up || '9999').localeCompare(b.follow_up || '9999') || String(a.id).localeCompare(String(b.id)));
+}
+
+function renderKpis() {
+  const box = $('kpis');
+  if (!box) return;
+  const today = todayStr();
+  const sold = leads.filter((l) => l.status === 'Closed - Sold');
+  const items = [
+    ['Called today', leads.filter((l) => l.last_called && istParts(new Date(l.last_called)).date === today).length],
+    ['Due follow-ups', leads.filter((l) => !closed(l) && l.follow_up && l.follow_up <= today).length],
+    ['New leads', leads.filter((l) => l.status === 'New').length],
+    ['Interested', leads.filter((l) => l.status === 'Interested').length],
+    ['Closed - Sold', sold.length],
+    ['Total premium', inr(sold.reduce((s, l) => s + Number(l.premium || 0), 0))]
+  ];
+  box.innerHTML = items.map(([label, value], i) => `
+    <div class="rounded-2xl bg-white p-3 sm:p-4 shadow-card ring-1 ring-[#e7dfd0] ${i === 5 ? 'col-span-2 lg:col-span-1' : ''}">
+      <div class="h-0.5 w-8 rounded-full bg-gold mb-3"></div>
+      <div class="text-slate-500 text-xs font-medium tracking-wide uppercase">${label}</div>
+      <div class="mt-2 font-display text-3xl tracking-tight">${value}</div>
+    </div>`).join('');
+}
+function renderTabs() {
+  const box = $('tabs');
+  if (!box) return;
+  box.innerHTML = TABS.map((t) => {
+    const count = leads.filter((l) => tabMatch(l, t)).length;
+    return `<button onclick="setTab('${t}')" class="tab-chip ${t === tab ? 'tab-chip-on' : 'tab-chip-off'}">${t} (${count})</button>`;
+  }).join('');
+}
+function setTab(t) { tab = t; visibleCount = PAGE; selected.clear(); renderTabs(); renderList(); }
+
+function renderList() {
+  const list = $('lead-list');
+  const meta = $('list-meta');
+  if (!list) return;
+  const rows = filtered();
+  meta.textContent = rows.length + ' lead' + (rows.length === 1 ? '' : 's');
+  if (!rows.length) {
+    list.innerHTML = `<div class="panel p-8 text-center text-slate-500">No leads match this view.</div>`;
+    renderBulk();
+    return;
+  }
+  list.innerHTML = rows.slice(0, visibleCount).map(cardHtml).join('') +
+    (rows.length > visibleCount ? `<button onclick="moreLeads()" class="btn-ghost w-full mb-4">Load more</button>` : '');
+  icons();
+  renderBulk();
+}
+function moreLeads() { visibleCount += PAGE; renderList(); }
+
+function cardHtml(l) {
+  const mine = l.assigned_to === me.id;
+  const canDial = mine && l.status !== 'Do Not Call';
+  const open = expanded.has(l.id);
+  const hist = historyOpen.has(l.id);
+  return `
+    <article class="panel p-4 mb-3 ${overdue(l) ? 'ring-1 ring-rose-200' : ''}">
+      <div class="flex items-start gap-3">
+        ${me.role === 'admin' ? `<input type="checkbox" class="mt-1.5 h-4 w-4 rounded border-[#e4dccb]" ${selected.has(l.id) ? 'checked' : ''} onchange="toggleSelect(${l.id}, this.checked)">` : ''}
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="font-semibold truncate">${esc(l.name || '(no name)')}</h3>
+            <span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${BADGE[l.status] || BADGE.New}">${esc(l.status)}</span>
+            ${overdue(l) ? '<span class="inline-flex rounded-full bg-rose-600 text-white px-2 py-0.5 text-[11px] font-semibold">Overdue</span>' : ''}
+          </div>
+          <p class="mt-1 text-sm text-slate-600">${[l.phone, l.place, l.product, l.follow_up ? 'Follow-up ' + l.follow_up : '', me.role === 'admin' ? userName(l.assigned_to) : ''].filter(Boolean).map(esc).join(' · ')}</p>
+          ${l.remarks ? `<p class="mt-2 text-sm text-slate-500">${esc(l.remarks)}</p>` : ''}
+        </div>
+      </div>
+      <div class="mt-3 flex flex-wrap gap-2">
+        ${canDial ? `<a href="tel:${esc(l.phone)}" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-700 text-white px-4 py-2.5 text-sm font-semibold min-w-[7.5rem]"><i data-lucide="phone" class="w-4 h-4"></i> Call</a>` : ''}
+        ${canDial ? `<a href="${waLink(l, WA_TEMPLATES[0].text)}" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#128C7E] text-white px-4 py-2.5 text-sm font-semibold min-w-[7.5rem]"><i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp</a>` : ''}
+        ${canDial ? `<select onchange="openTemplate(${l.id}, this.value); this.selectedIndex=0" class="field w-auto"><option value="">Template</option>${WA_TEMPLATES.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join('')}</select>` : ''}
+        ${mine ? `<button onclick="quickStatus(${l.id}, 'No Answer')" class="btn-ghost text-sm">No Answer</button>` : ''}
+        ${mine ? `<button onclick="quickStatus(${l.id}, 'Follow Up')" class="rounded-xl bg-amber-50 text-amber-800 px-3 py-2.5 text-sm font-medium ring-1 ring-amber-200">Follow Up Tomorrow</button>` : ''}
+        ${mine ? `<button onclick="toggleExpand(${l.id})" class="btn-ghost text-sm">${open ? 'Hide update' : 'Log call'}</button>` : ''}
+        <button onclick="toggleHistory(${l.id})" class="btn-ghost text-sm">History</button>
+        ${me.role === 'admin' ? `<button onclick="openEditLead(${l.id})" class="btn-ghost text-sm">Edit</button>` : ''}
+      </div>
+      ${me.role === 'admin' ? `<div class="mt-3"><select onchange="reassignOne(${l.id}, this.value)" class="field"><option value="">Unassigned</option>${users.map((u) => `<option value="${esc(u.id)}" ${l.assigned_to === u.id ? 'selected' : ''}>${esc(displayName(u))}</option>`).join('')}</select></div>` : ''}
+      ${open && mine ? updateForm(l) : ''}
+      ${hist ? historyHtml(l.id) : ''}
+    </article>`;
+}
+function fillTemplate(text, l) {
+  return text.replaceAll('{name}', l.name || 'there').replaceAll('{product}', l.product || 'your enquiry').replaceAll('{caller}', displayName(me));
+}
+function waLink(l, text) { return 'https://wa.me/' + waNumber(l.phone) + '?text=' + encodeURIComponent(fillTemplate(text, l)); }
+function openTemplate(id, tplId) {
+  const l = leads.find((x) => x.id === id);
+  const tpl = WA_TEMPLATES.find((t) => t.id === tplId);
+  if (l && tpl) window.open(waLink(l, tpl.text), '_blank', 'noopener');
+}
+function updateForm(l) {
+  return `
+    <div class="mt-3 rounded-xl bg-[#f7f3ea] p-3 grid gap-2">
+      <select id="st-${l.id}" class="field">${STATUS.map((s) => `<option ${s === l.status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+      <input id="fu-${l.id}" type="date" value="${esc(l.follow_up || '')}" class="field">
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="$('fu-${l.id}').value='${addDays(1)}'" class="rounded-lg bg-white ring-1 ring-[#e7dfd0] px-2.5 py-1.5 text-xs">Tomorrow</button>
+        <button type="button" onclick="$('fu-${l.id}').value='${addDays(3)}'" class="rounded-lg bg-white ring-1 ring-[#e7dfd0] px-2.5 py-1.5 text-xs">+3 Days</button>
+        <button type="button" onclick="$('fu-${l.id}').value='${nextWeek()}'" class="rounded-lg bg-white ring-1 ring-[#e7dfd0] px-2.5 py-1.5 text-xs">Next Week</button>
+      </div>
+      <input id="pr-${l.id}" type="number" min="0" value="${esc(l.premium || '')}" placeholder="Premium ₹" class="field">
+      <textarea id="rm-${l.id}" rows="2" placeholder="Remarks" class="field">${esc(l.remarks || '')}</textarea>
+      <button id="sv-${l.id}" onclick="saveCall(${l.id})" class="btn-primary text-sm">Save call</button>
+    </div>`;
+}
+function historyHtml(id) {
+  const rows = historyCache[id];
+  if (!rows) return `<div class="mt-3 text-sm text-slate-500">Loading history…</div>`;
+  if (!rows.length) return `<div class="mt-3 rounded-xl bg-[#f7f3ea] p-3 text-sm text-slate-500">No calls yet</div>`;
+  return `<div class="mt-3 rounded-xl bg-[#f7f3ea] p-3 space-y-2">${rows.map((x) => `
+    <div class="text-sm border-b border-[#e7dfd0] last:border-0 pb-2 last:pb-0">
+      <div class="font-medium">${esc(new Date(x.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))} · ${esc(userName(x.caller))}</div>
+      <div class="text-slate-600">${esc(x.status)}${x.remarks ? ' — ' + esc(x.remarks) : ''}</div>
+    </div>`).join('')}</div>`;
+}
+function toggleSelect(id, on) { if (on) selected.add(id); else selected.delete(id); renderBulk(); }
+function toggleExpand(id) { if (expanded.has(id)) expanded.delete(id); else expanded.add(id); renderList(); }
+async function toggleHistory(id) {
+  if (historyOpen.has(id)) { historyOpen.delete(id); renderList(); return; }
+  historyOpen.add(id);
+  renderList();
+  if (!historyCache[id]) {
+    const res = await db.from('calls').select().eq('lead_id', id).order('at', { ascending: false });
+    historyCache[id] = res.error ? [] : (res.data || []);
+    if (res.error) toast(res.error.message, 'error');
+    renderList();
+  }
+}
+function renderBulk() {
+  const bar = $('bulk-bar');
+  if (!bar) return;
+  if (me.role !== 'admin' || !selected.size) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
+  bar.classList.remove('hidden');
+  bar.innerHTML = `<div class="flex flex-col sm:flex-row gap-2 sm:items-center"><div class="font-medium flex-1">${selected.size} selected</div><select id="bulk-caller" class="rounded-xl px-3 py-2 text-sm text-ink">${users.filter((u) => u.active).map((u) => `<option value="${esc(u.id)}">${esc(displayName(u))}</option>`).join('')}</select><button onclick="bulkReassign()" class="rounded-xl bg-gold text-ink px-3 py-2 text-sm font-semibold">Reassign</button><button onclick="selected.clear(); renderList();" class="rounded-xl border border-white/20 px-3 py-2 text-sm">Clear</button></div>`;
+}
+async function bulkReassign() {
+  const caller = $('bulk-caller')?.value;
+  if (!caller || !selected.size) return;
+  ok(await db.from('leads').update({ assigned_to: caller }).in('id', [...selected]));
+  toast('Reassigned ' + selected.size + ' leads', 'success');
+  selected.clear();
+  load();
+}
+async function reassignOne(id, value) {
+  ok(await db.from('leads').update({ assigned_to: value || null }).eq('id', id));
+  toast('Lead reassigned', 'success');
+  load();
+}
+async function saveCall(id, preset) {
+  const l = leads.find((x) => x.id === id);
+  if (!l) return;
+  const status = preset?.status || $('st-' + id)?.value || l.status;
+  const follow = preset?.follow !== undefined ? preset.follow : ($('fu-' + id)?.value || null);
+  const premium = preset?.premium !== undefined ? preset.premium : Number($('pr-' + id)?.value) || 0;
+  const remarks = preset?.remarks !== undefined ? preset.remarks : ($('rm-' + id)?.value || '');
+  if (status === 'Follow Up' && !follow) return toast('Choose a follow-up date', 'error');
+  const btn = $('sv-' + id);
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+  try {
+    ok(await db.rpc('log_call', { p_lead: id, p_status: status, p_follow: follow || null, p_premium: premium, p_remarks: remarks }));
+    await db.rpc('bump_attendance_calls');
+    markActive(true);
+    toast('Call saved', 'success');
+    expanded.delete(id);
+    await load();
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = 'Save'; }
+  }
+}
+async function quickStatus(id, kind) {
+  const l = leads.find((x) => x.id === id);
+  if (!l) return;
+  if (kind === 'No Answer') await saveCall(id, { status: 'No Answer', follow: addDays(1), premium: Number(l.premium) || 0, remarks: l.remarks || 'No answer' });
+  else await saveCall(id, { status: 'Follow Up', follow: addDays(1), premium: Number(l.premium) || 0, remarks: l.remarks || 'Follow up tomorrow' });
+}
+
+function openAddLead() {
+  const assignField = me.role === 'admin'
+    ? `<select id="add-assign" class="field">${users.filter((u) => u.active).map((u) => `<option value="${esc(u.id)}">${esc(displayName(u))}</option>`).join('')}</select>`
+    : `<input type="hidden" id="add-assign" value="${esc(me.id)}"><p class="text-sm text-slate-500">This lead will be assigned to you.</p>`;
+  openModal(`<div class="p-5"><div class="flex items-center justify-between mb-4"><h2 class="font-display text-2xl">Add lead</h2><button onclick="closeModal()" class="text-slate-500">Close</button></div>
+    <div class="grid gap-3">
+      <input id="add-name" placeholder="Name" class="field">
+      <input id="add-phone" placeholder="10-digit phone" inputmode="numeric" class="field">
+      <input id="add-place" placeholder="Place" class="field">
+      <input id="add-product" placeholder="Product" class="field">
+      ${assignField}
+      <button id="add-save" onclick="saveNewLead()" class="btn-primary">Save lead</button>
+    </div></div>`);
+}
+async function saveNewLead() {
+  const phone = tenDigit($('add-phone').value);
+  if (!/^\d{10}$/.test(phone)) return toast('Enter a valid 10-digit phone number', 'error');
+  if (leads.some((l) => tenDigit(l.phone) === phone)) return toast('This phone number already exists', 'error');
+  const row = { name: $('add-name').value.trim(), phone, place: $('add-place').value.trim(), product: $('add-product').value.trim(), assigned_to: $('add-assign').value || me.id, status: 'New' };
+  const res = await db.from('leads').insert(row).select();
+  if (res.error) {
+    if (/duplicate|unique/i.test(res.error.message)) return toast('This phone number already exists', 'error');
+    return toast(res.error.message, 'error');
+  }
+  closeModal(); toast('Lead added', 'success'); load();
+}
+function openEditLead(id) {
+  const l = leads.find((x) => x.id === id);
+  if (!l) return;
+  openModal(`<div class="p-5"><div class="flex items-center justify-between mb-4"><h2 class="font-display text-2xl">Edit lead</h2><button onclick="closeModal()" class="text-slate-500">Close</button></div>
+    <div class="grid gap-3">
+      <input id="ed-name" value="${esc(l.name || '')}" class="field">
+      <input id="ed-phone" value="${esc(l.phone || '')}" class="field">
+      <input id="ed-place" value="${esc(l.place || '')}" class="field">
+      <input id="ed-product" value="${esc(l.product || '')}" class="field">
+      <textarea id="ed-remarks" rows="3" class="field">${esc(l.remarks || '')}</textarea>
+      <button onclick="saveEditLead(${id})" class="btn-primary">Save changes</button>
+      <button onclick="confirmDeleteLead(${id})" class="rounded-xl bg-rose-50 text-rose-600 py-2.5 font-semibold">Delete lead</button>
+    </div></div>`);
+}
+async function saveEditLead(id) {
+  const phone = tenDigit($('ed-phone').value);
+  if (!/^\d{10}$/.test(phone)) return toast('Enter a valid 10-digit phone number', 'error');
+  if (leads.some((l) => l.id !== id && tenDigit(l.phone) === phone)) return toast('This phone number already exists', 'error');
+  ok(await db.from('leads').update({ name: $('ed-name').value.trim(), phone, place: $('ed-place').value.trim(), product: $('ed-product').value.trim(), remarks: $('ed-remarks').value.trim() }).eq('id', id));
+  closeModal(); toast('Lead updated', 'success'); load();
+}
+function confirmDeleteLead(id) {
+  const l = leads.find((x) => x.id === id);
+  confirmModal({
+    title: 'Delete lead?',
+    body: `This removes ${esc(l?.name || 'this lead')} and its call history.`,
+    confirmLabel: 'Delete',
+    danger: true,
+    onConfirm: async () => { ok(await db.from('leads').delete().eq('id', id)); toast('Lead deleted', 'success'); load(); }
+  });
+}
+
+function parseImport(text) {
+  const raw = text.replace(/\r/g, '').split('\n').map((l) => l.trim()).filter(Boolean);
+  if (!raw.length) return [];
+  const delim = raw[0].includes('\t') ? '\t' : ',';
+  const split = (line) => {
+    if (delim === '\t') return line.split('\t').map((v) => v.trim());
+    const out = []; let cur = ''; let qte = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') { if (qte && line[i + 1] === '"') { cur += '"'; i++; } else qte = !qte; }
+      else if (ch === ',' && !qte) { out.push(cur.trim()); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  };
+  let rows = raw.map(split);
+  const head = rows[0].map((h) => h.toLowerCase());
+  if (head.some((h) => ['name', 'phone', 'mobile', 'place', 'product'].includes(h))) rows = rows.slice(1);
+  const existing = new Set(leads.map((l) => tenDigit(l.phone)));
+  const seen = new Set();
+  return rows.map((cols, i) => {
+    const phone = tenDigit(cols[1] || '');
+    let issue = '';
+    if (!/^\d{10}$/.test(phone)) issue = 'Invalid phone';
+    else if (existing.has(phone) || seen.has(phone)) issue = 'Duplicate';
+    if (!issue) seen.add(phone);
+    return { i: i + 1, name: cols[0] || '', phone, place: cols[2] || '', product: cols[3] || '', issue };
+  });
+}
+function renderImport() {
+  const box = $('import-box');
+  if (!box) return;
+  box.innerHTML = `
+    <textarea id="import-text" rows="6" class="field" placeholder="Paste from Google Sheets (tabs) or CSV: Name, Phone, Place, Product">${esc(importDraft.text)}</textarea>
+    <div class="mt-2 flex flex-wrap gap-2"><button onclick="previewImport()" class="btn-ghost text-sm">Preview</button></div>
+    <div id="import-preview" class="mt-2"></div>
+    <div class="mt-3 grid gap-2 sm:grid-cols-2">
+      <select id="import-mode" class="field">
+        <option value="split" ${importDraft.mode === 'split' ? 'selected' : ''}>Split evenly among selected callers</option>
+        <option value="one" ${importDraft.mode === 'one' ? 'selected' : ''}>Assign all to one caller</option>
+      </select>
+      <select id="import-one" class="field ${importDraft.mode === 'one' ? '' : 'hidden'}">${users.filter((u) => u.active).map((u) => `<option value="${esc(u.id)}">${esc(displayName(u))}</option>`).join('')}</select>
+    </div>
+    <div id="import-callers" class="mt-2 flex flex-wrap gap-2 ${importDraft.mode === 'split' ? '' : 'hidden'}">${callers().map((u) => `<label class="inline-flex items-center gap-1.5 rounded-full bg-[#f3eee3] px-3 py-1.5 text-sm"><input type="checkbox" class="import-caller" value="${esc(u.id)}" checked> ${esc(displayName(u))}</label>`).join('')}</div>
+    <button onclick="runImport()" class="btn-primary mt-3 text-sm">Import valid rows</button>`;
+  $('import-text').oninput = () => { importDraft.text = $('import-text').value; };
+  $('import-mode').onchange = () => {
+    importDraft.mode = $('import-mode').value;
+    $('import-one').classList.toggle('hidden', importDraft.mode !== 'one');
+    $('import-callers').classList.toggle('hidden', importDraft.mode !== 'split');
+  };
+  if (importDraft.text) previewImport();
+}
+function previewImport() {
+  importDraft.text = $('import-text')?.value || importDraft.text;
+  const rows = parseImport(importDraft.text);
+  const box = $('import-preview');
+  if (!box) return rows;
+  box.innerHTML = `<p class="text-sm text-slate-600">${rows.filter((r) => !r.issue).length} valid · ${rows.filter((r) => r.issue === 'Invalid phone').length} invalid · ${rows.filter((r) => r.issue === 'Duplicate').length} duplicate</p>
+    <div class="mt-2 max-h-56 overflow-auto rounded-xl ring-1 ring-[#e7dfd0]"><table class="w-full text-xs"><thead class="bg-[#f7f3ea] text-left"><tr><th class="p-2">#</th><th class="p-2">Name</th><th class="p-2">Phone</th><th class="p-2">Place</th><th class="p-2">Product</th><th class="p-2">Status</th></tr></thead>
+    <tbody>${rows.slice(0, 80).map((r) => `<tr class="border-t ${r.issue ? 'bg-rose-50' : ''}"><td class="p-2">${r.i}</td><td class="p-2">${esc(r.name)}</td><td class="p-2">${esc(r.phone)}</td><td class="p-2">${esc(r.place)}</td><td class="p-2">${esc(r.product)}</td><td class="p-2">${esc(r.issue || 'Ready')}</td></tr>`).join('')}</tbody></table></div>`;
+  return rows;
+}
+async function runImport() {
+  importDraft.text = $('import-text').value;
+  importDraft.mode = $('import-mode').value;
+  importDraft.one = $('import-one').value;
+  importDraft.selectedCallers = [...document.querySelectorAll('.import-caller:checked')].map((x) => x.value);
+  const rows = previewImport().filter((r) => !r.issue);
+  if (!rows.length) return toast('No valid rows to import', 'error');
+  const ids = importDraft.mode === 'one' ? (importDraft.one ? [importDraft.one] : []) : importDraft.selectedCallers;
+  if (!ids.length) return toast('Select at least one caller', 'error');
+  const payload = rows.map((r, i) => ({ name: r.name, phone: r.phone, place: r.place, product: r.product, assigned_to: ids[i % ids.length], status: 'New', source: 'import' }));
+  let res = await db.from('leads').upsert(payload, { onConflict: 'phone', ignoreDuplicates: true }).select();
+  if (res.error && /source/i.test(res.error.message)) res = await db.from('leads').upsert(payload.map(({ source, ...rest }) => rest), { onConflict: 'phone', ignoreDuplicates: true }).select();
+  if (res.error) return toast(res.error.message, 'error');
+  toast((res.data?.length || 0) + ' added, duplicates skipped', 'success');
+  importDraft.text = '';
+  load();
+}
+function exportCsv() {
+  const rows = filtered();
+  const header = ['Name','Phone','Place','Product','Status','Follow up','Premium','Remarks','Assigned caller','Last called'];
+  const lines = [header.join(',')].concat(rows.map((l) => [l.name, l.phone, l.place, l.product, l.status, l.follow_up, l.premium, l.remarks, userName(l.assigned_to), l.last_called].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')));
+  downloadCsv('future-shield-leads-' + todayStr() + '.csv', lines);
+  toast('Exported ' + rows.length + ' leads', 'success');
+}
+function downloadCsv(name, lines) {
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function periodStart(period) {
+  const today = todayStr();
+  if (period === 'Today') return today;
+  if (period === 'This Week') {
+    const dow = weekdayNum(istParts().weekday);
+    return addDays(-((dow + 6) % 7));
+  }
+  if (period === 'This Month') return today.slice(0, 8) + '01';
+  return null;
+}
+function inPeriod(iso, start) {
+  if (!iso) return false;
+  if (!start) return true;
+  return istParts(new Date(iso)).date >= start;
+}
+function renderTeam(main) {
+  const start = periodStart(reportPeriod);
+  const rows = users.map((u) => {
+    const mine = leads.filter((l) => l.assigned_to === u.id);
+    const soldAll = mine.filter((l) => l.status === 'Closed - Sold');
+    const sold = reportPeriod === 'All Time' ? soldAll : soldAll.filter((l) => inPeriod(l.last_called, start));
+    const callsToday = callRows.filter((c) => c.caller === u.id && inPeriod(c.at, start)).length;
+    const due = mine.filter((l) => !closed(l) && l.follow_up && l.follow_up <= todayStr()).length;
+    const idle = attendance.filter((a) => a.user_id === u.id && (!start || a.work_date >= start)).reduce((s, a) => s + Number(a.idle_warnings || 0), 0);
+    const premium = sold.reduce((s, l) => s + Number(l.premium || 0), 0);
+    const rate = mine.length ? Math.round((soldAll.length / mine.length) * 100) : 0;
+    return { u, leads: mine.length, callsToday, due, sold: sold.length, idle, premium, rate };
+  });
+  main.innerHTML = `
+    <div class="mb-4">
+      <div class="page-kicker">PERFORMANCE</div>
+      <h2 class="page-title">Team command</h2>
+    </div>
+    <div class="flex flex-wrap gap-2 mb-3">${['Today','This Week','This Month','All Time'].map((p) => `<button onclick="setPeriod('${p}')" class="tab-chip ${p === reportPeriod ? 'tab-chip-on' : 'tab-chip-off'}">${p}</button>`).join('')}</div>
+    <div class="panel table-wrap">
+      <table class="data-table"><thead><tr><th>Caller</th><th>Leads</th><th>Calls</th><th>Due</th><th>Sold</th><th>Conv.</th><th>Idle</th><th>Premium</th></tr></thead>
+      <tbody>${rows.map((r) => `<tr><td class="font-medium">${esc(displayName(r.u))}</td><td>${r.leads}</td><td>${r.callsToday}</td><td>${r.due}</td><td>${r.sold}</td><td>${r.rate}%</td><td>${r.idle}</td><td>${inr(r.premium)}</td></tr>`).join('')}</tbody></table>
+    </div>
+    <div class="mt-4 panel p-4">
+      <h3 class="font-semibold mb-2">Idle warnings today</h3>
+      ${activity.filter((a) => a.kind === 'idle_warning' && istParts(new Date(a.at)).date === todayStr()).map((a) => `<div class="text-sm py-1 border-b border-[#efe8d8]">${esc(userName(a.user_id))} · ${esc(new Date(a.at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }))}</div>`).join('') || '<p class="text-sm text-slate-500">No idle warnings today.</p>'}
+    </div>`;
+}
+function setPeriod(p) { reportPeriod = p; renderMain(); }
+
+function filteredUsers() {
+  const needle = userQuery.trim().toLowerCase();
+  return users.filter((u) => {
+    if (userStatus === 'active' && !u.active) return false;
+    if (userStatus === 'inactive' && u.active) return false;
+    if (userRole && u.role !== userRole) return false;
+    if (!needle) return true;
+    return [u.full_name, u.username, u.phone, u.role].join(' ').toLowerCase().includes(needle);
+  });
+}
+function renderUsers(main) {
+  const rows = filteredUsers();
+  main.innerHTML = `
+    <div class="mb-4">
+      <div class="page-kicker">ACCESS</div>
+      <h2 class="page-title">User management</h2>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 mb-3">
+      <input id="user-search" value="${esc(userQuery)}" placeholder="Search users" class="field flex-1 min-w-[12rem]">
+      <select id="user-status" class="field w-auto"><option value="">All statuses</option><option value="active" ${userStatus === 'active' ? 'selected' : ''}>Active</option><option value="inactive" ${userStatus === 'inactive' ? 'selected' : ''}>Inactive</option></select>
+      <select id="user-role" class="field w-auto"><option value="">All roles</option><option value="admin" ${userRole === 'admin' ? 'selected' : ''}>Admin</option><option value="caller" ${userRole === 'caller' ? 'selected' : ''}>Caller</option></select>
+      <button onclick="openUserForm()" class="btn-primary text-sm">Add user</button>
+    </div>
+    <div class="panel table-wrap">
+      <table class="data-table"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Phone</th><th>Status</th><th></th></tr></thead>
+      <tbody>${rows.map((u) => `<tr><td class="font-medium">${esc(displayName(u))}</td><td>${esc(u.username)}</td><td>${esc(u.role)}</td><td>${esc(u.phone || '—')}</td><td><span class="rounded-full px-2 py-0.5 text-xs font-semibold ${u.active ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}">${u.active ? 'Active' : 'Inactive'}</span></td><td class="text-right whitespace-nowrap"><button onclick="openUserForm('${u.id}')" class="text-ink font-semibold mr-3">Edit</button>${u.id === me.id ? '' : `<button onclick="openDeleteUser('${u.id}')" class="text-rose-600 font-semibold">Delete</button>`}</td></tr>`).join('')}</tbody></table>
+    </div>`;
+  $('user-search').oninput = () => { userQuery = $('user-search').value; renderUsers(main); $('user-search').focus(); };
+  $('user-status').onchange = () => { userStatus = $('user-status').value; renderUsers(main); };
+  $('user-role').onchange = () => { userRole = $('user-role').value; renderUsers(main); };
+}
+function genPassword() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$';
+  return Array.from({ length: 10 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+}
+function openUserForm(id) {
+  const u = users.find((x) => x.id === id) || { full_name: '', username: '', phone: '', role: 'caller', active: true };
+  openModal(`<div class="p-5"><div class="flex items-center justify-between mb-4"><h2 class="font-display text-2xl">${id ? 'Edit user' : 'Add user'}</h2><button onclick="closeModal()" class="text-slate-500">Close</button></div>
+    <div class="grid gap-3">
+      <input id="uf-name" value="${esc(u.full_name || '')}" placeholder="Full name" class="field">
+      <input id="uf-user" value="${esc(u.username || '')}" placeholder="Username" class="field">
+      ${id ? '' : `<div class="flex gap-2"><input id="uf-pass" placeholder="Password" class="field flex-1"><button type="button" onclick="$('uf-pass').value=genPassword()" class="btn-ghost text-sm">Generate</button></div>`}
+      <select id="uf-role" class="field"><option value="caller" ${u.role === 'caller' ? 'selected' : ''}>Caller</option><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option></select>
+      <input id="uf-phone" value="${esc(u.phone || '')}" placeholder="Phone" class="field">
+      <label class="flex items-center gap-2 text-sm"><input id="uf-active" type="checkbox" ${u.active ? 'checked' : ''}> Active</label>
+      <button onclick="saveUser('${id || ''}')" class="btn-primary">Save user</button>
+      ${id ? `<button onclick="openResetPassword('${id}')" class="btn-ghost">Reset password</button>` : ''}
+    </div></div>`);
+}
+async function saveUser(id) {
+  const payload = { full_name: $('uf-name').value.trim(), username: $('uf-user').value.trim().toLowerCase(), role: $('uf-role').value, phone: $('uf-phone').value.trim(), active: $('uf-active').checked };
+  try {
+    if (id) await invokeAdmin({ action: 'update', id, ...payload });
+    else await invokeAdmin({ action: 'create', ...payload, password: $('uf-pass').value });
+    closeModal(); toast(id ? 'User updated' : 'User created', 'success'); load();
+  } catch (e) {}
+}
+function openResetPassword(id) {
+  openModal(`<div class="p-5"><h2 class="font-display text-2xl mb-3">Reset password</h2>
+    <div class="flex gap-2 mb-3"><input id="rp-pass" placeholder="New password" class="field flex-1"><button type="button" onclick="$('rp-pass').value=genPassword()" class="btn-ghost text-sm">Generate</button></div>
+    <button onclick="resetPassword('${id}')" class="btn-primary w-full">Update password</button></div>`);
+}
+async function resetPassword(id) {
+  try {
+    await invokeAdmin({ action: 'reset_password', id, password: $('rp-pass').value });
+    closeModal(); toast('Password updated', 'success');
+  } catch (e) {}
+}
+function openDeleteUser(id) {
+  const u = users.find((x) => x.id === id);
+  const options = users.filter((x) => x.id !== id && x.active).map((x) => `<option value="${esc(x.id)}">${esc(displayName(x))}</option>`).join('');
+  openModal(`<div class="p-5"><h2 class="font-display text-2xl">Delete ${esc(displayName(u))}?</h2>
+    <p class="mt-2 text-sm text-slate-600">Reassign this user's leads before deletion so none are left orphaned.</p>
+    <select id="del-reassign" class="field mt-3"><option value="">Unassign leads</option>${options}</select>
+    <div class="mt-4 flex gap-2"><button onclick="closeModal()" class="btn-ghost flex-1">Cancel</button><button onclick="deleteUser('${id}')" class="flex-1 rounded-xl bg-rose-600 text-white py-2.5 font-semibold">Delete user</button></div></div>`);
+}
+async function deleteUser(id) {
+  try {
+    await invokeAdmin({ action: 'delete', id, reassign_to: $('del-reassign').value || null });
+    closeModal(); toast('User deleted', 'success'); load();
+  } catch (e) {}
+}
+
+function attendanceRowsFor(date) {
+  const people = me.role === 'admin' ? users.filter((u) => u.active) : [me];
+  return people.map((u) => {
+    const rec = attendance.find((a) => a.user_id === u.id && a.work_date === date);
+    const working = workingDays().includes(new Date(date + 'T00:00:00').getDay());
+    return { u, rec, status: rec?.status || (working && date <= todayStr() ? 'Absent' : '—') };
+  });
+}
+function renderAttendance(main) {
+  if (me.role !== 'admin') {
+    const rec = attendance.find((a) => a.work_date === todayStr());
+    main.innerHTML = `<div class="mb-4"><div class="page-kicker">MY DAY</div><h2 class="page-title">Attendance</h2></div>
+      <div class="panel p-4">
+      <h2 class="font-semibold mb-3">My attendance today</h2>
+      <div class="grid grid-cols-2 gap-3 text-sm">
+        <div>Status<br><b>${esc(rec?.status || 'Not marked')}</b></div>
+        <div>Login<br><b>${rec?.login_at ? esc(new Date(rec.login_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })) : '—'}</b></div>
+        <div>Calls<br><b>${rec?.calls_made || 0}</b></div>
+        <div>Idle warnings<br><b>${rec?.idle_warnings || 0}</b></div>
+      </div></div>`;
+    return;
+  }
+  if (!attDate) attDate = todayStr();
+  if (!attMonth) attMonth = todayStr().slice(0, 7);
+  const monthRows = attendance.filter((a) => !attMonth || a.work_date.startsWith(attMonth));
+  const dayRows = attendanceRowsFor(attDate || todayStr());
+  const present = dayRows.filter((r) => ['Present', 'Approved'].includes(r.status)).length;
+  const late = dayRows.filter((r) => r.status === 'Late').length;
+  const absent = dayRows.filter((r) => r.status === 'Absent').length;
+  const auto = dayRows.filter((r) => r.rec?.auto_approved).length;
+  main.innerHTML = `
+    <div class="mb-4">
+      <div class="page-kicker">ATTENDANCE</div>
+      <h2 class="page-title">Daily register</h2>
+    </div>
+    <div class="flex flex-wrap gap-2 mb-3">
+      <input id="att-date" type="date" value="${esc(attDate)}" class="field w-auto">
+      <input id="att-month" type="month" value="${esc(attMonth)}" class="field w-auto">
+      <button onclick="exportAttendance()" class="btn-ghost text-sm">Export CSV</button>
+    </div>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-4">
+      ${[['Present today', present], ['Late', late], ['Absent', absent], ['Auto-approved', auto]].map(([l, v]) => `<div class="panel p-4"><div class="h-0.5 w-8 rounded-full bg-gold mb-3"></div><div class="text-xs text-slate-500 uppercase tracking-wide">${l}</div><div class="font-display text-3xl mt-1">${v}</div></div>`).join('')}
+    </div>
+    <div class="panel table-wrap mb-4">
+      <table class="data-table"><thead><tr><th>Name</th><th>Login</th><th>Logout</th><th>Calls</th><th>Idle</th><th>Status</th><th></th></tr></thead>
+      <tbody>${dayRows.map((r) => `<tr><td class="font-medium">${esc(displayName(r.u))}</td><td>${r.rec?.login_at ? esc(new Date(r.rec.login_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })) : '—'}</td><td>${r.rec?.logout_at ? esc(new Date(r.rec.logout_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })) : '—'}</td><td>${r.rec?.calls_made || 0}</td><td>${r.rec?.idle_warnings || 0}</td><td><span class="rounded-full px-2 py-0.5 text-xs font-semibold ${ATT_BADGE[r.status] || 'bg-[#f3eee3]'}">${esc(r.status)}</span></td><td>${r.rec ? `<button onclick="approveAttendance(${r.rec.id})" class="text-ink font-semibold">Approve</button>` : `<button onclick="markAbsent('${r.u.id}')" class="text-rose-600 font-semibold">Mark absent</button>`}</td></tr>`).join('')}</tbody></table>
+    </div>
+    <div class="panel p-4">
+      <h3 class="font-semibold mb-2">Month records (${monthRows.length})</h3>
+      <p class="text-sm text-slate-500">Use Export CSV for payroll. Month filter applies to the export.</p>
+    </div>`;
+  $('att-date').onchange = () => { attDate = $('att-date').value; renderAttendance(main); };
+  $('att-month').onchange = () => { attMonth = $('att-month').value; renderAttendance(main); };
+}
+async function approveAttendance(id) {
+  openModal(`<div class="p-5"><h2 class="font-display text-2xl mb-3">Override attendance</h2>
+    <select id="att-status" class="field mb-3">${['Present','Late','Half Day','Absent','Approved'].map((s) => `<option>${s}</option>`).join('')}</select>
+    <textarea id="att-notes" rows="2" placeholder="Notes" class="field mb-3"></textarea>
+    <button onclick="saveAttendanceOverride(${id})" class="btn-primary w-full">Save override</button></div>`);
+}
+async function saveAttendanceOverride(id) {
+  ok(await db.from('attendance').update({ status: $('att-status').value, notes: $('att-notes').value.trim(), auto_approved: $('att-status').value === 'Approved' || $('att-status').value === 'Present' }).eq('id', id));
+  closeModal(); toast('Attendance updated', 'success'); load();
+}
+async function markAbsent(userId) {
+  ok(await db.from('attendance').upsert({ user_id: userId, work_date: attDate, status: 'Absent', auto_approved: false }, { onConflict: 'user_id,work_date' }));
+  toast('Marked absent', 'success'); load();
+}
+function exportAttendance() {
+  const rows = attendance.filter((a) => !attMonth || a.work_date.startsWith(attMonth));
+  const lines = ['Name,Date,Login,Logout,Calls,Idle,Status,Auto approved,Notes'].concat(rows.map((a) => [userName(a.user_id), a.work_date, a.login_at, a.logout_at, a.calls_made, a.idle_warnings, a.status, a.auto_approved, a.notes].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')));
+  downloadCsv('attendance-' + (attMonth || todayStr()) + '.csv', lines);
+  toast('Attendance exported', 'success');
+}
+
+function renderSettings(main) {
+  main.innerHTML = `
+    <div class="mb-4">
+      <div class="page-kicker">SETTINGS</div>
+      <h2 class="page-title">Working hours</h2>
+    </div>
+    <div class="panel p-4 max-w-xl">
+      <h2 class="font-semibold mb-4">Shift, days, and inactivity</h2>
+      <div class="grid gap-3">
+        <label class="text-sm">Shift start (IST)<input id="set-start" type="time" value="${esc(hhmm(settings.shift_start))}" class="field mt-1"></label>
+        <label class="text-sm">Shift end (IST)<input id="set-end" type="time" value="${esc(hhmm(settings.shift_end))}" class="field mt-1"></label>
+        <div><div class="text-sm mb-2">Working days</div><div class="flex flex-wrap gap-2">${DAYS.map(([v, l]) => `<label class="inline-flex items-center gap-1.5 rounded-full bg-[#f3eee3] px-3 py-1.5 text-sm"><input type="checkbox" class="set-day" value="${v}" ${workingDays().includes(Number(v)) ? 'checked' : ''}> ${l}</label>`).join('')}</div></div>
+        <label class="text-sm">Idle warning after minutes<input id="set-idle" type="number" min="1" value="${esc(settings.idle_timeout_min)}" class="field mt-1"></label>
+        <label class="text-sm">Late login grace minutes<input id="set-grace" type="number" min="0" value="${esc(settings.grace_min)}" class="field mt-1"></label>
+        <label class="flex items-center gap-2 text-sm"><input id="set-sound" type="checkbox" ${settings.idle_sound ? 'checked' : ''}> Play alert sound on idle warning</label>
+        <button onclick="saveSettings()" class="btn-primary">Save settings</button>
+      </div>
+    </div>`;
+}
+async function saveSettings() {
+  const payload = {
+    id: 1,
+    shift_start: $('set-start').value,
+    shift_end: $('set-end').value,
+    working_days: [...document.querySelectorAll('.set-day:checked')].map((x) => Number(x.value)),
+    idle_timeout_min: Number($('set-idle').value) || 15,
+    grace_min: Number($('set-grace').value) || 0,
+    idle_sound: $('set-sound').checked,
+    updated_at: new Date().toISOString()
+  };
+  ok(await db.from('crm_settings').upsert(payload));
+  settings = { ...settings, ...payload };
+  toast('Working hours saved', 'success');
+  renderShell();
+}
+
+async function markLoginAttendance() {
+  if (loginMarked) return;
+  const res = await db.rpc('mark_login_attendance');
+  if (res.error) {
+    if (!/mark_login_attendance|schema cache|does not exist/i.test(res.error.message)) toast(res.error.message, 'error');
+    return;
+  }
+  loginMarked = true;
+  if (res.data?.status === 'Late') toast('Logged in after the grace period. Attendance marked Late.', 'warn');
+  else if (res.data?.auto_approved) toast('Attendance auto-approved as Present.', 'success');
+}
+function markActive(forceSync) {
+  lastActivity = Date.now();
+  if (forceSync) db.rpc('touch_attendance');
+}
+function playIdleSound() {
+  if (!settings.idle_sound) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = 880;
+    gain.gain.value = 0.04;
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.18);
+  } catch (e) {}
+}
+function showIdleWarning() {
+  if (idleOpen || me?.role !== 'caller' || !inWorkingHours()) return;
+  idleOpen = true;
+  playIdleSound();
+  idleBanner.className = 'fixed z-[85] inset-x-0 top-0 bg-amber-500 text-white px-4 py-3 text-sm font-medium shadow';
+  idleBanner.innerHTML = `You have been inactive during working hours. Please resume calling! <button onclick="resumeWorking()" class="ml-3 underline">Resume Working</button>`;
+  idleBanner.classList.remove('hidden');
+  openModal(`<div class="p-5"><div class="rounded-xl bg-amber-50 text-amber-900 p-4 ring-1 ring-amber-200"><h2 class="font-semibold">Inactivity warning</h2><p class="mt-2 text-sm">You have been inactive during working hours. Please resume calling!</p></div><button onclick="resumeWorking()" class="btn-primary mt-4 w-full">Resume Working</button></div>`);
+  db.rpc('record_idle_warning');
+}
+async function resumeWorking() {
+  idleOpen = false;
+  idleBanner.classList.add('hidden');
+  idleBanner.innerHTML = '';
+  closeModal();
+  markActive(true);
+  await db.from('activity_logs').insert({ user_id: me.id, kind: 'resume', detail: 'Resumed working' });
+  toast('Welcome back. Keep calling.', 'success');
+}
+function checkIdle() {
+  const pill = $('hours-pill');
+  if (pill) {
+    pill.textContent = hoursLabel();
+    pill.className = `inline-flex rounded-full px-2 py-1 text-[11px] sm:text-xs font-semibold ${inWorkingHours() ? 'bg-emerald-50 text-emerald-700' : 'bg-white text-slate-600 ring-1 ring-[#e7dfd0]'}`;
+  }
+  if (!me || me.role !== 'caller' || idleOpen) return;
+  if (!inWorkingHours()) {
+    idleBanner.classList.add('hidden');
+    return;
+  }
+  const timeout = (Number(settings.idle_timeout_min) || 15) * 60 * 1000;
+  if (Date.now() - lastActivity >= timeout) showIdleWarning();
+}
+function startTrackers() {
+  stopTrackers();
+  lastActivity = Date.now();
+  ['mousemove','keydown','click','touchstart','scroll'].forEach((ev) => window.addEventListener(ev, onUserActivity, { passive: true }));
+  idleTimer = setInterval(checkIdle, 10000);
+  syncTimer = setInterval(() => { if (me && Date.now() - lastActivity < 60000) db.rpc('touch_attendance'); }, 60000);
+}
+function onUserActivity() { if (!idleOpen) lastActivity = Date.now(); }
+function stopTrackers() {
+  ['mousemove','keydown','click','touchstart','scroll'].forEach((ev) => window.removeEventListener(ev, onUserActivity));
+  clearInterval(idleTimer); clearInterval(syncTimer);
+  idleTimer = syncTimer = null;
+  idleOpen = false;
+  idleBanner.classList.add('hidden');
+}
+
+async function logout() {
+  try { await db.rpc('mark_logout_attendance'); } catch (e) {}
+  stopTrackers();
+  loginMarked = false;
+  await db.auth.signOut();
+  leads = []; users = []; callRows = []; attendance = []; selected.clear();
+  loginView();
+}
+
+Object.assign(window, {
+  closeModal, runConfirm, load, logout, setLoginMode, setView, toggleSidebar, setTab, setPeriod,
+  moreLeads, toggleSelect, toggleExpand, toggleHistory, openTemplate, saveCall, quickStatus,
+  reassignOne, bulkReassign, openAddLead, saveNewLead, openEditLead, saveEditLead, confirmDeleteLead,
+  previewImport, runImport, exportCsv, openUserForm, saveUser, genPassword, openResetPassword,
+  resetPassword, openDeleteUser, deleteUser, approveAttendance, saveAttendanceOverride, markAbsent,
+  exportAttendance, saveSettings, resumeWorking
+});
+
+start();
+</script>
+</body>
+</html>

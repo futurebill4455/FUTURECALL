@@ -1,0 +1,55 @@
+# FUTURE SHIELD WORK FLOW
+
+Premium telecalling workspace with admin user management, working hours, inactivity warnings, and automatic attendance. Single `index.html`, no build step. Auth stays on `<username>@crm.local`. Existing RLS and `log_call` are unchanged.
+
+## 1. Database
+1. New project on supabase.com.
+2. SQL Editor: paste `setup.sql`, Run.
+3. SQL Editor: paste `migration.sql`, Run. Safe to re-run on an existing database.
+4. Authentication: turn OFF "Allow new users to sign up".
+5. Authentication > Users > Add user. Email: `admin@crm.local`, password: `Temp@1234`, tick Auto Confirm.
+6. SQL Editor: `update profiles set role='admin', active=true, full_name='Admin' where username='admin';`
+7. Optional caller: add `anu@crm.local` with the same temporary password `Temp@1234`, then activate that user.
+
+Temporary login (change after first use):
+- Admin: username `admin`, password `Temp@1234`
+- User: username `anu`, password `Temp@1234`
+
+If this project is already live, run only `migration.sql`. Do not re-run `setup.sql`.
+
+If a new table is not visible in the app, open Project Settings > API and confirm `crm_settings`, `attendance`, and `activity_logs` are exposed, or re-run the GRANT statements in `migration.sql`.
+
+## 2. Admin user Edge Function
+The browser never receives the service role key. Deploy `supabase/functions/admin-users/index.ts` so Admin can add, edit, reset passwords, and delete users.
+
+Dashboard:
+1. Edge Functions > Create function named `admin-users`.
+2. Paste the contents of `supabase/functions/admin-users/index.ts`.
+3. Deploy. JWT verification should stay enabled.
+
+CLI:
+```bash
+supabase functions deploy admin-users
+```
+
+The function reads `SUPABASE_URL` plus the project secret/service role key from the Edge Function environment. It checks that the caller is an active admin before creating or deleting Auth users.
+
+Until this function is deployed, create callers in Authentication > Users as before (`anu@crm.local`), then activate them in the app.
+
+## 3. Code
+In `index.html`, set `URL_` (Project URL) and `KEY` (anon / publishable key). Never paste the `service_role` key.
+
+## 4. Deploy the web app
+1. GitHub: upload `index.html`.
+2. Netlify or Cloudflare Pages: import the repository. No build command.
+
+## 5. How to test
+1. Sign in with the temporary password `Temp@1234`. Admin username `admin`, user username `anu`. The app appends `@crm.local` and redirects by role. Change this password after first use.
+2. Check Remember username, password show/hide, Enter to submit, and inline errors.
+3. Admin > Hours: set shift start/end, working days, idle timeout, and grace period.
+4. Admin > Users: add a caller, edit, reset password, and delete with lead reassignment.
+5. Caller: log in during shift hours. Attendance should auto-approve as Present, or Late after the grace period.
+6. Leave the caller idle past the timeout during working hours. Confirm the warning banner/modal, Resume Working, and the admin idle count.
+7. Caller: use Today, Call / WhatsApp / templates, No Answer, Follow Up Tomorrow, and Log call.
+8. Admin: import leads, export CSV, bulk reassign, attendance date/month filters, Approve/override, and attendance CSV export.
+9. Click Logout and confirm `logout_at` is stored on today's attendance row.
