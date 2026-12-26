@@ -70,7 +70,8 @@ Deno.serve(async (req) => {
     .select('id, role, active, username')
     .eq('id', userData.user.id)
     .single()
-  if (actorError || !actor || actor.role !== 'admin' || !actor.active) {
+  if (actorError) return json({ error: actorError.message }, 500)
+  if (!actor || actor.role !== 'admin' || !actor.active) {
     return json({ error: 'Admin only' }, 403)
   }
 

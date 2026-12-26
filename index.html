@@ -66,11 +66,11 @@
 
 <script>
 // Paste your Supabase values here
-const URL_ = 'https://YOUR-PROJECT.supabase.co';
-const KEY = 'YOUR-ANON-PUBLIC-KEY'; // never the service_role key
+const URL_ = 'https://texrnecxxuiidwybjtng.supabase.co';
+const KEY = 'sb_publishable_TPqsm6Hi4gHMrd3-UWO1BA_NbGk_pyn'; // publishable key only; never the secret key
 const db = supabase.createClient(URL_, KEY);
 
-const STATUS = ['New','No Answer','Interested','Follow Up','Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call'];
+const STATUS = ['New','No Answer','Busy','Interested','Follow Up','Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call'];
 const CLOSED = new Set(['Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call']);
 const TABS = ['Today','New','Follow Up','Upcoming','Closed','All'];
 const PAGE = 50;
@@ -87,6 +87,7 @@ const WA_TEMPLATES = [
 const BADGE = {
   'New': 'bg-blue-50 text-blue-700 ring-blue-200',
   'No Answer': 'bg-slate-100 text-slate-700 ring-slate-200',
+  Busy: 'bg-slate-100 text-slate-700 ring-slate-200',
   'Interested': 'bg-[#f7f1e4] text-ink ring-[#eadfc8]',
   'Follow Up': 'bg-amber-50 text-amber-800 ring-amber-200',
   'Closed - Sold': 'bg-emerald-50 text-emerald-700 ring-emerald-200',
@@ -101,7 +102,7 @@ const ATT_BADGE = {
   Absent: 'bg-rose-50 text-rose-700',
   Approved: 'bg-[#f7f1e4] text-ink'
 };
-const DEFAULT_SETTINGS = { shift_start: '09:30:00', shift_end: '18:30:00', working_days: [1,2,3,4,5,6], idle_timeout_min: 15, grace_min: 15, idle_sound: true };
+const DEFAULT_SETTINGS = { shift_start: '09:30:00', shift_end: '18:30:00', working_days: [1,2,3,4,5,6], idle_timeout_min: 15, grace_min: 15, idle_sound: true, allow_caller_add_leads: false, company_name: 'FUTURE SHIELD WORK FLOW', official_number: '8714928028', enforce_calling_hours: true };
 
 const root = document.getElementById('root');
 const modalRoot = document.getElementById('modal-root');
@@ -246,7 +247,12 @@ async function fetchAll(table, orderCol) {
 async function invokeAdmin(body) {
   const { data, error } = await db.functions.invoke('admin-users', { body });
   if (error) {
-    toast('Deploy the admin-users Edge Function to manage Auth users. ' + (error.message || ''), 'error');
+    let detail = error.message || '';
+    try {
+      const payload = error.context && typeof error.context.json === 'function' ? await error.context.json() : null;
+      if (payload?.error) detail = payload.error;
+    } catch {}
+    toast(detail || 'Could not manage Auth users', 'error');
     throw error;
   }
   if (data?.error) { toast(data.error, 'error'); throw new Error(data.error); }
@@ -363,7 +369,9 @@ function loginView(errorText) {
       const raw = error.message || 'Invalid username or password.';
       err.textContent = /failed to fetch|networkerror|load failed/i.test(raw)
         ? 'Could not reach Supabase. Check the Project URL, internet connection, and that the project is not paused.'
-        : raw;
+        : /invalid login credentials/i.test(raw)
+          ? 'Invalid login credentials. Create the Auth user first with email ' + username + '@crm.local and the same password, and tick Auto Confirm.'
+          : raw;
       err.classList.remove('hidden');
       return;
     }
@@ -523,7 +531,7 @@ function renderLeads(main) {
         <select id="filter-caller" class="field ${me.role === 'admin' ? '' : 'hidden'}"></select>
       </div>
       <div class="mt-3 flex flex-wrap gap-2">
-        <button onclick="openAddLead()" class="btn-primary text-sm"><i data-lucide="plus" class="w-4 h-4"></i> Add lead</button>
+        ${me.role === 'admin' || settings.allow_caller_add_leads ? `<button onclick="openAddLead()" class="btn-primary text-sm"><i data-lucide="plus" class="w-4 h-4"></i> Add lead</button>` : ''}
         ${me.role === 'admin' ? `<button onclick="exportCsv()" class="btn-ghost text-sm"><i data-lucide="download" class="w-4 h-4"></i> Export CSV</button>` : ''}
       </div>
     </div>
@@ -739,6 +747,8 @@ async function saveCall(id, preset) {
   const premium = preset?.premium !== undefined ? preset.premium : Number($('pr-' + id)?.value) || 0;
   const remarks = preset?.remarks !== undefined ? preset.remarks : ($('rm-' + id)?.value || '');
   if (status === 'Follow Up' && !follow) return toast('Choose a follow-up date', 'error');
+  if (l.status === 'Do Not Call') return toast('Do Not Call leads cannot be called again', 'error');
+  if (me.role !== 'admin' && settings.enforce_calling_hours !== false && !inWorkingHours()) return toast('Calling is allowed only during working hours', 'error');
   const btn = $('sv-' + id);
   if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
   try {
@@ -903,6 +913,7 @@ function exportCsv() {
   const header = ['Name','Phone','Place','Product','Status','Follow up','Premium','Remarks','Assigned caller','Last called'];
   const lines = [header.join(',')].concat(rows.map((l) => [l.name, l.phone, l.place, l.product, l.status, l.follow_up, l.premium, l.remarks, userName(l.assigned_to), l.last_called].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')));
   downloadCsv('future-shield-leads-' + todayStr() + '.csv', lines);
+  db.rpc('record_export', { p_kind: 'leads', p_detail: rows.length + ' rows' });
   toast('Exported ' + rows.length + ' leads', 'success');
 }
 function downloadCsv(name, lines) {
@@ -1114,6 +1125,7 @@ function exportAttendance() {
   const rows = attendance.filter((a) => !attMonth || a.work_date.startsWith(attMonth));
   const lines = ['Name,Date,Login,Logout,Calls,Idle,Status,Auto approved,Notes'].concat(rows.map((a) => [userName(a.user_id), a.work_date, a.login_at, a.logout_at, a.calls_made, a.idle_warnings, a.status, a.auto_approved, a.notes].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')));
   downloadCsv('attendance-' + (attMonth || todayStr()) + '.csv', lines);
+  db.rpc('record_export', { p_kind: 'attendance', p_detail: attMonth || todayStr() });
   toast('Attendance exported', 'success');
 }
 

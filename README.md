@@ -5,7 +5,7 @@ Premium telecalling workspace with admin user management, working hours, inactiv
 ## 1. Database
 1. New project on supabase.com.
 2. SQL Editor: paste `setup.sql`, Run.
-3. SQL Editor: paste `migration.sql`, Run. Safe to re-run on an existing database.
+3. Back up the database first. SQL Editor: paste `migration.sql`, Run. Safe to re-run on an existing database. Phase 1 adds columns and tables only.
 4. Authentication: turn OFF "Allow new users to sign up".
 5. Authentication > Users > Add user. Email: `admin@crm.local`, password: `Temp@1234`, tick Auto Confirm.
 6. SQL Editor: `update profiles set role='admin', active=true, full_name='Admin' where username='admin';`
@@ -15,9 +15,11 @@ Temporary login (change after first use):
 - Admin: username `admin`, password `Temp@1234`
 - User: username `anu`, password `Temp@1234`
 
-If this project is already live, run only `migration.sql`. Do not re-run `setup.sql`.
+If this project is already live, back up first, then run only `migration.sql`. Do not re-run `setup.sql`.
 
-If a new table is not visible in the app, open Project Settings > API and confirm `crm_settings`, `attendance`, and `activity_logs` are exposed, or re-run the GRANT statements in `migration.sql`.
+If a table is not visible in the app, re-run `migration.sql`. Newer projects need the GRANT statements in that file for `profiles`, `leads`, `calls`, `crm_settings`, `attendance`, and `activity_logs`. The `admin-users` Edge Function also needs those tables granted to `service_role`.
+
+If login says **Invalid login credentials**, the Auth user does not exist yet, or the email/password does not match. In Authentication > Users, add `admin@crm.local` with password `Temp@1234` and tick Auto Confirm. The app login box uses username `admin`, not the full email.
 
 ## 2. Admin user Edge Function
 The browser never receives the service role key. Deploy `supabase/functions/admin-users/index.ts` so Admin can add, edit, reset passwords, and delete users.
