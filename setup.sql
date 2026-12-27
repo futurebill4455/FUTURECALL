@@ -4,7 +4,8 @@ create table leads(id bigint generated always as identity primary key, name text
   place text, product text, assigned_to uuid references profiles, status text not null default 'New',
   follow_up date, premium numeric default 0, remarks text, last_called timestamptz, created_at timestamptz default now(),
   assigned_at timestamptz, is_reclaimed boolean not null default false, last_assigned_to uuid references profiles,
-  last_activity_at timestamptz, reclaimed_at timestamptz);
+  last_activity_at timestamptz, reclaimed_at timestamptz, created_by uuid references profiles,
+  owner_lock_code text, assignment_batch int, pool_serial int);
 create table calls(id bigint generated always as identity primary key, lead_id bigint references leads on delete cascade,
   caller uuid references profiles, status text, remarks text, at timestamptz default now());
 

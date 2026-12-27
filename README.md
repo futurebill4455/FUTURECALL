@@ -1,4 +1,4 @@
-# FUTURE SHIELD WORK FLOW
+# Future Shield
 
 Premium telecalling workspace with admin user management, working hours, inactivity warnings, and automatic attendance. Single `index.html`, no build step. Auth stays on `<username>@crm.local`. Existing RLS and `log_call` are unchanged.
 

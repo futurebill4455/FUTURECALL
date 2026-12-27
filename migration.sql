@@ -2622,4 +2622,521 @@ grant execute on function get_qvp(uuid, int, int) to service_role;
 grant execute on function get_qvp_achievers(int, int) to service_role;
 grant execute on function get_staff_report(date, date, uuid) to service_role;
 
+-- Future Shield: branding, lock codes, assignment cursor, idle strikes, manager alerts
+alter table profiles add column if not exists employee_code text;
+alter table leads add column if not exists created_by uuid references profiles(id);
+alter table leads add column if not exists owner_lock_code text;
+alter table leads add column if not exists assignment_batch int;
+alter table leads add column if not exists pool_serial int;
+alter table crm_settings add column if not exists company_logo_url text;
+alter table crm_settings add column if not exists last_assigned_index int not null default 0;
+alter table crm_settings add column if not exists last_assignment_batch int not null default 0;
+alter table attendance add column if not exists idle_strike_count int not null default 0;
+alter table caller_presence add column if not exists idle_strike_count int not null default 0;
+
+create unique index if not exists profiles_employee_code_uidx
+  on profiles (employee_code)
+  where employee_code is not null;
+create index if not exists leads_pool_serial_idx on leads (pool_serial);
+create index if not exists leads_owner_lock_code_idx on leads (owner_lock_code);
+
+update crm_settings
+set company_name = 'Future Shield'
+where id = 1
+  and (company_name is null or company_name ilike '%workflow%' or company_name ilike '%work flow%');
+
+update profiles
+set employee_code = 'EMP-' || upper(regexp_replace(coalesce(username, 'STAFF'), '[^a-zA-Z0-9]', '', 'g'))
+where employee_code is null;
+
+alter table leads disable trigger leads_lock_owner;
+with ordered as (
+  select id, row_number() over (order by created_at, id) as serial
+  from leads
+  where pool_serial is null
+)
+update leads l
+set pool_serial = ordered.serial + coalesce((select max(pool_serial) from leads), 0)
+from ordered
+where l.id = ordered.id;
+alter table leads enable trigger leads_lock_owner;
+
+update crm_settings
+set last_assigned_index = greatest(
+  coalesce(last_assigned_index, 0),
+  coalesce((select max(pool_serial) from leads where assigned_to is not null), 0)
+)
+where id = 1;
+
+create table if not exists manager_alerts (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references profiles(id) on delete cascade,
+  work_date date not null,
+  strike_count int not null,
+  title text not null,
+  detail text not null,
+  break_seconds int not null default 0,
+  working_seconds int not null default 0,
+  idle_warnings int not null default 0,
+  acknowledged boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists manager_alerts_created_idx on manager_alerts (created_at desc);
+create index if not exists manager_alerts_open_idx on manager_alerts (acknowledged, created_at desc);
+
+alter table manager_alerts enable row level security;
+
+drop policy if exists manager_alerts_admin on manager_alerts;
+create policy manager_alerts_admin on manager_alerts
+  for all to authenticated
+  using ((select is_admin()))
+  with check ((select is_admin()));
+
+drop policy if exists manager_alerts_own on manager_alerts;
+create policy manager_alerts_own on manager_alerts
+  for select to authenticated
+  using (user_id = (select auth.uid()) and (select is_active()));
+
+grant select, insert, update, delete on table manager_alerts to authenticated;
+grant select, insert, update, delete on table manager_alerts to service_role;
+grant usage, select on sequence manager_alerts_id_seq to authenticated;
+grant usage, select on sequence manager_alerts_id_seq to service_role;
+
+create or replace function employee_lock_prefix(p_user uuid)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  code text;
+  uname text;
+begin
+  select employee_code, username into code, uname from profiles where id = p_user;
+  if code is null or trim(code) = '' then
+    code := 'EMP-' || upper(regexp_replace(coalesce(uname, 'STAFF'), '[^a-zA-Z0-9]', '', 'g'));
+  end if;
+  if code !~* '^EMP-' then
+    code := 'EMP-' || upper(regexp_replace(code, '[^a-zA-Z0-9]', '', 'g'));
+  end if;
+  return upper(code);
+end
+$$;
+
+create or replace function make_owner_lock_code(p_user uuid, p_batch int)
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select employee_lock_prefix(p_user) || '-B' || lpad(greatest(coalesce(p_batch, 1), 1)::text, 2, '0');
+$$;
+
+create or replace function stamp_lead_assignment()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  batch int := 1;
+begin
+  if new.pool_serial is null then
+    select coalesce(max(pool_serial), 0) + 1 into new.pool_serial from leads;
+  end if;
+  if tg_op = 'INSERT' then
+    if new.assigned_to is not null then
+      new.assigned_at := coalesce(new.assigned_at, now());
+      select coalesce(last_assignment_batch, 0) into batch from crm_settings where id = 1;
+      if batch < 1 then batch := 1; end if;
+      new.assignment_batch := coalesce(new.assignment_batch, batch);
+      new.owner_lock_code := coalesce(new.owner_lock_code, make_owner_lock_code(new.assigned_to, new.assignment_batch));
+    end if;
+    new.last_activity_at := coalesce(new.last_activity_at, now());
+    return new;
+  end if;
+  if new.assigned_to is distinct from old.assigned_to then
+    if new.assigned_to is not null then
+      new.assigned_at := now();
+      new.is_reclaimed := false;
+      if new.status = 'Unassigned' then
+        new.status := 'New';
+      end if;
+      select coalesce(last_assignment_batch, 0) into batch from crm_settings where id = 1;
+      if batch < 1 then batch := 1; end if;
+      new.assignment_batch := batch;
+      new.owner_lock_code := make_owner_lock_code(new.assigned_to, batch);
+    else
+      new.last_assigned_to := old.assigned_to;
+      new.assigned_at := null;
+      new.owner_lock_code := null;
+      new.assignment_batch := null;
+    end if;
+  end if;
+  if new.last_called is distinct from old.last_called then
+    new.last_activity_at := now();
+  end if;
+  return new;
+end
+$$;
+
+create or replace function lock_lead_owner()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    return new;
+  end if;
+  if not exists (select 1 from profiles where id = auth.uid()) then
+    return new;
+  end if;
+  if tg_op = 'INSERT' and not is_admin() then
+    new.assigned_to := auth.uid();
+    new.created_by := coalesce(new.created_by, auth.uid());
+  end if;
+  if tg_op = 'UPDATE' and not is_admin() and new.assigned_to is distinct from old.assigned_to then
+    raise exception 'Lead ownership is locked to the assigned telecaller';
+  end if;
+  if tg_op = 'UPDATE' and not is_admin() and new.owner_lock_code is distinct from old.owner_lock_code then
+    raise exception 'Lead lock code cannot be changed';
+  end if;
+  if tg_op = 'UPDATE' and not is_admin() and old.assigned_to is distinct from auth.uid() then
+    raise exception 'Not your lead';
+  end if;
+  return new;
+end
+$$;
+
+alter table leads disable trigger leads_lock_owner;
+update leads
+set assignment_batch = coalesce(assignment_batch, 1),
+    owner_lock_code = make_owner_lock_code(assigned_to, coalesce(assignment_batch, 1))
+where assigned_to is not null
+  and owner_lock_code is null;
+alter table leads enable trigger leads_lock_owner;
+
+create or replace function add_reference_lead(p_name text, p_phone text, p_product text)
+returns leads
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  rec leads%rowtype;
+  phone text := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
+  batch int := 1;
+begin
+  if uid is null or not is_active() then
+    raise exception 'Not allowed';
+  end if;
+  if length(phone) = 12 and phone like '91%' then phone := substr(phone, 3); end if;
+  if phone !~ '^\d{10}$' then
+    raise exception 'Enter a valid 10-digit phone number';
+  end if;
+  if phone_is_dnc(phone) then
+    raise exception 'This phone number is on the Do Not Call list';
+  end if;
+  select coalesce(last_assignment_batch, 0) into batch from crm_settings where id = 1;
+  if batch < 1 then batch := 1; end if;
+  insert into leads (name, phone, product, assigned_to, status, source, created_by, assignment_batch, owner_lock_code)
+  values (nullif(trim(p_name), ''), phone, nullif(trim(p_product), ''), uid, 'New', 'reference', uid, batch, make_owner_lock_code(uid, batch))
+  returning * into rec;
+  return rec;
+end
+$$;
+
+create or replace function assign_leads(p_ids bigint[], p_user uuid)
+returns int
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  updated int := 0;
+  batch int := 1;
+  max_serial int := 0;
+begin
+  if auth.uid() is null or not is_admin() then
+    raise exception 'Admin only';
+  end if;
+  if p_user is null or not exists (select 1 from profiles where id = p_user and role = 'caller' and active) then
+    raise exception 'Choose an active telecaller';
+  end if;
+  if p_ids is null or array_length(p_ids, 1) is null then
+    raise exception 'Select at least one lead';
+  end if;
+  update crm_settings
+  set last_assignment_batch = coalesce(last_assignment_batch, 0) + 1
+  where id = 1
+  returning last_assignment_batch into batch;
+
+  update leads
+  set assigned_to = p_user
+  where id = any(p_ids);
+  get diagnostics updated = row_count;
+
+  select coalesce(max(pool_serial), 0) into max_serial from leads where id = any(p_ids);
+  update crm_settings
+  set last_assigned_index = greatest(coalesce(last_assigned_index, 0), max_serial)
+  where id = 1;
+
+  return updated;
+end
+$$;
+
+create or replace function assign_next_leads(p_count int, p_user uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  ids bigint[];
+  assigned int := 0;
+  start_serial int;
+  end_serial int;
+begin
+  if auth.uid() is null or not is_admin() then
+    raise exception 'Admin only';
+  end if;
+  if p_count is null or p_count < 1 then
+    raise exception 'Enter how many leads to assign';
+  end if;
+  select array_agg(id order by pool_serial, id), min(pool_serial), max(pool_serial)
+    into ids, start_serial, end_serial
+  from (
+    select id, pool_serial
+    from leads
+    where assigned_to is null
+    order by pool_serial nulls last, id
+    limit p_count
+  ) next_pool;
+  if ids is null or array_length(ids, 1) is null then
+    raise exception 'No unassigned leads remaining';
+  end if;
+  assigned := assign_leads(ids, p_user);
+  return jsonb_build_object(
+    'assigned', assigned,
+    'from', start_serial,
+    'to', end_serial,
+    'ids', to_jsonb(ids)
+  );
+end
+$$;
+
+create or replace function assign_pool_range(p_from int, p_to int, p_user uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  ids bigint[];
+  assigned int := 0;
+begin
+  if auth.uid() is null or not is_admin() then
+    raise exception 'Admin only';
+  end if;
+  if p_from is null or p_to is null or p_from < 1 or p_to < p_from then
+    raise exception 'Enter a valid From and To serial';
+  end if;
+  select array_agg(id order by pool_serial, id)
+    into ids
+  from leads
+  where assigned_to is null
+    and pool_serial between p_from and p_to;
+  if ids is null or array_length(ids, 1) is null then
+    raise exception 'No remaining unassigned leads in that serial range';
+  end if;
+  assigned := assign_leads(ids, p_user);
+  return jsonb_build_object(
+    'assigned', assigned,
+    'from', p_from,
+    'to', p_to,
+    'ids', to_jsonb(ids)
+  );
+end
+$$;
+
+create or replace function reclaim_leads(p_ids bigint[])
+returns int
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  updated int := 0;
+begin
+  if auth.uid() is null or not is_admin() then
+    raise exception 'Admin only';
+  end if;
+  if p_ids is null or array_length(p_ids, 1) is null then
+    raise exception 'Select at least one lead';
+  end if;
+  update leads
+  set
+    last_assigned_to = assigned_to,
+    assigned_to = null,
+    assigned_at = null,
+    owner_lock_code = null,
+    assignment_batch = null,
+    status = case when status in ('Closed - Sold', 'Do Not Call') then status else 'Unassigned' end,
+    is_reclaimed = true,
+    reclaimed_at = now()
+  where id = any(p_ids)
+    and assigned_to is not null
+    and status not in ('Closed - Sold', 'Do Not Call');
+  get diagnostics updated = row_count;
+  return updated;
+end
+$$;
+
+drop function if exists record_idle_warning();
+create function record_idle_warning()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  rec attendance%rowtype;
+  strike int := 1;
+  uname text;
+  fname text;
+  summary text;
+  brk int := 0;
+  work int := 0;
+begin
+  if uid is null or not is_active() then
+    raise exception 'Not allowed';
+  end if;
+
+  insert into attendance (user_id, work_date, login_at, last_active_at, status, auto_approved, idle_warnings, idle_strike_count)
+  values (uid, ist_today(), now(), now(), 'Present', false, 1, 1)
+  on conflict (user_id, work_date) do update
+    set idle_warnings = attendance.idle_warnings + 1,
+        idle_strike_count = attendance.idle_strike_count + 1,
+        last_active_at = now()
+  returning * into rec;
+
+  strike := rec.idle_strike_count;
+  brk := coalesce(rec.break_seconds, 0);
+  work := coalesce(rec.working_seconds, 0);
+
+  update caller_presence
+  set idle_strike_count = strike,
+      online = false
+  where user_id = uid;
+
+  insert into activity_logs (user_id, kind, detail)
+  values (uid, 'idle_warning', 'Strike ' || strike || ' · inactive during working hours');
+
+  if strike = 3 then
+    select username, full_name into uname, fname from profiles where id = uid;
+    summary := coalesce(nullif(trim(fname), ''), uname, 'Telecaller')
+      || ' reached strike 3 (3rd time during working hours). Idle warnings today: '
+      || rec.idle_warnings
+      || '. Working time: ' || work || 's. Break time: ' || brk || 's.';
+    insert into manager_alerts (user_id, work_date, strike_count, title, detail, break_seconds, working_seconds, idle_warnings)
+    values (uid, ist_today(), strike, 'Automatic Report Sent to Manager', summary, brk, work, rec.idle_warnings);
+    insert into activity_logs (user_id, kind, detail)
+    values (uid, 'manager_alert', 'Automatic Report Sent to Manager · ' || summary);
+  end if;
+
+  return jsonb_build_object(
+    'strike', strike,
+    'idle_warnings', rec.idle_warnings,
+    'idle_strike_count', rec.idle_strike_count,
+    'break_seconds', brk,
+    'working_seconds', work,
+    'manager_alert', strike = 3
+  );
+end
+$$;
+
+create or replace function ack_manager_alert(p_id bigint)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or not is_admin() then
+    raise exception 'Admin only';
+  end if;
+  update manager_alerts set acknowledged = true where id = p_id;
+end
+$$;
+
+create or replace function save_company_logo(p_url text)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or not is_admin() then
+    raise exception 'Admin only';
+  end if;
+  update crm_settings
+  set company_logo_url = nullif(trim(p_url), ''),
+      updated_at = now()
+  where id = 1;
+  return p_url;
+end
+$$;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('branding', 'branding', true, 2097152, array['image/jpeg','image/png','image/webp','image/svg+xml'])
+on conflict (id) do update
+  set public = excluded.public,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists branding_read on storage.objects;
+create policy branding_read on storage.objects
+  for select
+  using (bucket_id = 'branding');
+
+drop policy if exists branding_insert on storage.objects;
+create policy branding_insert on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'branding' and (select is_admin()));
+
+drop policy if exists branding_update on storage.objects;
+create policy branding_update on storage.objects
+  for update to authenticated
+  using (bucket_id = 'branding' and (select is_admin()))
+  with check (bucket_id = 'branding' and (select is_admin()));
+
+drop policy if exists branding_delete on storage.objects;
+create policy branding_delete on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'branding' and (select is_admin()));
+
+revoke execute on function employee_lock_prefix(uuid) from public, anon, authenticated;
+revoke execute on function make_owner_lock_code(uuid, int) from public, anon, authenticated;
+revoke execute on function assign_next_leads(int, uuid) from public, anon;
+revoke execute on function assign_pool_range(int, int, uuid) from public, anon;
+revoke execute on function record_idle_warning() from public, anon;
+revoke execute on function ack_manager_alert(bigint) from public, anon;
+revoke execute on function save_company_logo(text) from public, anon;
+grant execute on function assign_next_leads(int, uuid) to authenticated;
+grant execute on function assign_pool_range(int, int, uuid) to authenticated;
+grant execute on function record_idle_warning() to authenticated;
+grant execute on function ack_manager_alert(bigint) to authenticated;
+grant execute on function save_company_logo(text) to authenticated;
+grant execute on function assign_next_leads(int, uuid) to service_role;
+grant execute on function assign_pool_range(int, int, uuid) to service_role;
+grant execute on function record_idle_warning() to service_role;
+grant execute on function ack_manager_alert(bigint) to service_role;
+grant execute on function save_company_logo(text) to service_role;
+
 notify pgrst, 'reload schema';
