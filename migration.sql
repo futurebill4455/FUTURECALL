@@ -3139,4 +3139,171 @@ grant execute on function record_idle_warning() to service_role;
 grant execute on function ack_manager_alert(bigint) to service_role;
 grant execute on function save_company_logo(text) to service_role;
 
+-- =============================================================================
+-- Smart Follow-Up Reminders. Safe to re-run. Uses existing follow_up / follow_up_time.
+-- =============================================================================
+
+alter table leads add column if not exists reminder_dismissed_at timestamptz;
+alter table leads add column if not exists snoozed_until timestamptz;
+alter table leads add column if not exists reminder_acknowledged_at timestamptz;
+alter table leads add column if not exists reminder_slot text;
+alter table profiles add column if not exists reminder_sound boolean not null default true;
+alter table profiles add column if not exists reminder_browser_notify boolean not null default false;
+
+create index if not exists leads_followup_reminder_due_idx
+  on leads (assigned_to, follow_up, follow_up_time)
+  where follow_up is not null;
+
+create or replace function followup_slot_key(p_lead bigint, p_date date, p_time time)
+returns text
+language sql
+immutable
+as $$
+  select p_lead::text || '|' || coalesce(p_date::text, '') || '|' || coalesce(to_char(p_time, 'HH24:MI'), 'default')
+$$;
+
+create or replace function reset_followup_reminder_state()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  if new.follow_up is distinct from old.follow_up
+     or new.follow_up_time is distinct from old.follow_up_time then
+    new.reminder_dismissed_at := null;
+    new.snoozed_until := null;
+    new.reminder_acknowledged_at := null;
+    new.reminder_slot := null;
+  end if;
+  return new;
+end
+$$;
+
+drop trigger if exists leads_reset_followup_reminder on leads;
+create trigger leads_reset_followup_reminder
+before update of follow_up, follow_up_time on leads
+for each row
+execute function reset_followup_reminder_state();
+
+create or replace function set_followup_reminder(
+  p_lead bigint,
+  p_action text,
+  p_snooze_minutes int default null,
+  p_follow date default null,
+  p_follow_time time default null
+)
+returns leads
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  rec leads%rowtype;
+  slot text;
+begin
+  if uid is null or not is_active() then
+    raise exception 'Not allowed';
+  end if;
+  select * into rec from leads where id = p_lead;
+  if not found then
+    raise exception 'Lead not found';
+  end if;
+  if not is_admin() and rec.assigned_to is distinct from uid then
+    raise exception 'Not your lead';
+  end if;
+  slot := followup_slot_key(rec.id, rec.follow_up, rec.follow_up_time);
+
+  if p_action = 'snooze' then
+    if p_snooze_minutes is null or p_snooze_minutes not in (5, 15, 30, 60) then
+      raise exception 'Choose a valid snooze time';
+    end if;
+    update leads set
+      reminder_slot = slot,
+      snoozed_until = now() + make_interval(mins => p_snooze_minutes),
+      reminder_dismissed_at = null
+    where id = p_lead
+    returning * into rec;
+  elsif p_action = 'dismiss' then
+    update leads set
+      reminder_slot = slot,
+      reminder_dismissed_at = now()
+    where id = p_lead
+    returning * into rec;
+  elsif p_action = 'ack' then
+    update leads set
+      reminder_slot = slot,
+      reminder_acknowledged_at = now(),
+      snoozed_until = null
+    where id = p_lead
+    returning * into rec;
+  elsif p_action = 'complete' then
+    update leads set
+      reminder_acknowledged_at = now(),
+      reminder_slot = slot,
+      snoozed_until = null,
+      follow_up = null,
+      follow_up_time = null,
+      status = case when status = 'Follow Up' then 'Connected' else status end,
+      last_activity_at = now()
+    where id = p_lead
+    returning * into rec;
+  elsif p_action = 'reschedule' then
+    if p_follow is null then
+      raise exception 'Choose a follow-up date';
+    end if;
+    update leads set
+      follow_up = p_follow,
+      follow_up_time = p_follow_time,
+      status = case when status in ('Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call') then status else 'Follow Up' end,
+      last_activity_at = now()
+    where id = p_lead
+    returning * into rec;
+  else
+    raise exception 'Unknown reminder action';
+  end if;
+  return rec;
+end
+$$;
+
+create or replace function save_reminder_prefs(p_sound boolean, p_browser boolean)
+returns profiles
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  rec profiles%rowtype;
+begin
+  if auth.uid() is null or not is_active() then
+    raise exception 'Not allowed';
+  end if;
+  update profiles
+    set reminder_sound = coalesce(p_sound, true),
+        reminder_browser_notify = coalesce(p_browser, false)
+    where id = auth.uid()
+    returning * into rec;
+  return rec;
+end
+$$;
+
+revoke execute on function followup_slot_key(bigint, date, time) from public, anon;
+revoke execute on function set_followup_reminder(bigint, text, int, date, time) from public, anon;
+revoke execute on function save_reminder_prefs(boolean, boolean) from public, anon;
+grant execute on function followup_slot_key(bigint, date, time) to authenticated;
+grant execute on function set_followup_reminder(bigint, text, int, date, time) to authenticated;
+grant execute on function save_reminder_prefs(boolean, boolean) to authenticated;
+grant execute on function set_followup_reminder(bigint, text, int, date, time) to service_role;
+grant execute on function save_reminder_prefs(boolean, boolean) to service_role;
+
+do $$
+begin
+  alter publication supabase_realtime add table leads;
+exception
+  when duplicate_object then null;
+  when undefined_object then null;
+end
+$$;
+
 notify pgrst, 'reload schema';

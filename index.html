@@ -293,11 +293,18 @@
       .data-table th:first-child { background: #F8FAFC; }
       nav.lg\:hidden button { min-height: 44px; padding-top: 0.45rem; padding-bottom: 0.45rem; }
       .page-title { font-size: 1.35rem; }
+      .reminder-stack { right: 0.75rem; left: 0.75rem; bottom: calc(5.4rem + env(safe-area-inset-bottom)); width: auto; }
     }
     @media (max-width: 767px) and (max-height: 740px) {
       .login-mobile-stage { min-height: 7.25rem; height: 7.25rem; }
       .login-mobile-copy .login-quotes { min-height: 2.25rem; }
     }
+    .reminder-stack { position: fixed; z-index: 75; right: 1rem; bottom: 1rem; width: min(24rem, calc(100vw - 1.5rem)); display: flex; flex-direction: column; gap: 0.65rem; pointer-events: none; }
+    .reminder-card { pointer-events: auto; border-radius: 1.1rem; background: #fff; border: 1px solid #e2e8f0; box-shadow: 0 16px 36px rgba(15,23,42,.16); padding: 0.95rem 1rem 1rem; }
+    .reminder-card h3 { font-size: 0.98rem; font-weight: 800; }
+    .reminder-meta { margin-top: 0.35rem; color: #475569; font-size: 0.8rem; line-height: 1.4; }
+    .reminder-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.75rem; }
+    .reminder-actions button, .reminder-actions a { min-height: 36px; }
     @media (prefers-reduced-motion: reduce) {
       .login-page.is-enter .login-silk, .login-page.is-enter .login-card, .login-page.is-enter .login-brand, .login-page.is-enter .login-copy, .login-page.is-enter .login-card:before,
       .login-badge, .login-ring, .login-stream, .login-orbit, .login-bar, .login-shake, .login-wave,
@@ -313,6 +320,7 @@
 <body class="bg-canvas text-ink antialiased">
   <div id="toasts" class="fixed z-[90] inset-x-0 top-16 flex flex-col items-center gap-2 px-3 pointer-events-none"></div>
   <div id="idle-banner" class="hidden fixed z-[85] inset-x-0 top-0"></div>
+  <div id="reminder-stack" class="reminder-stack" aria-live="polite"></div>
   <div id="modal-root"></div>
   <div id="root"></div>
 
@@ -472,6 +480,11 @@ let presenceTimer = null;
 let workClockTimer = null;
 let onBreak = false;
 let historyQuery = '';
+let reminderTimer = null;
+let reminderPollTimer = null;
+let reminderChannel = null;
+let reminderOpen = new Set();
+let reminderAudioReady = false;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
@@ -1425,6 +1438,7 @@ async function load() {
   loading = false;
   renderMain();
   syncMobileAlertPill();
+  checkFollowUpReminders();
   hydrateSecondary();
 }
 
@@ -1661,6 +1675,7 @@ function updateForm(l) {
     <div class="mt-3 rounded-xl bg-slate-50 p-3 grid gap-2">
       <select id="st-${l.id}" class="field">${STATUS.map((s) => `<option ${s === l.status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
       <input id="fu-${l.id}" type="date" value="${esc(l.follow_up || '')}" class="field">
+      <input id="ft-${l.id}" type="time" value="${esc(hhmm(l.follow_up_time) || '')}" class="field">
       <div class="flex flex-wrap gap-2">
         <button type="button" onclick="$('fu-${l.id}').value='${addDays(1)}'" class="rounded-lg bg-white ring-1 ring-[#e2e8f0] px-2.5 py-1.5 text-xs">Tomorrow</button>
         <button type="button" onclick="$('fu-${l.id}').value='${addDays(3)}'" class="rounded-lg bg-white ring-1 ring-[#e2e8f0] px-2.5 py-1.5 text-xs">+3 Days</button>
@@ -1720,6 +1735,7 @@ async function saveCall(id, preset) {
   if (!l) return;
   const status = preset?.status || $('st-' + id)?.value || l.status;
   const follow = preset?.follow !== undefined ? preset.follow : ($('fu-' + id)?.value || null);
+  const followTime = preset?.followTime !== undefined ? preset.followTime : ($('ft-' + id)?.value || null);
   const premium = preset?.premium !== undefined ? preset.premium : Number($('pr-' + id)?.value) || 0;
   const remarks = preset?.remarks !== undefined ? preset.remarks : ($('rm-' + id)?.value || '');
   if ((status === 'Follow Up' || status === 'Interested') && !follow) return toast('Choose a follow-up date', 'error');
@@ -1729,7 +1745,7 @@ async function saveCall(id, preset) {
   const btn = $('sv-' + id);
   if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
   try {
-    ok(await db.rpc('log_call', { p_lead: id, p_status: status, p_follow: follow || null, p_premium: premium, p_remarks: remarks }));
+    ok(await db.rpc('log_call', { p_lead: id, p_status: status, p_follow: follow || null, p_premium: premium, p_remarks: remarks, p_follow_time: followTime || null }));
     await db.rpc('bump_attendance_calls');
     markActive(true);
     toast('Call saved', 'success');
@@ -2008,6 +2024,7 @@ function renderAdminLeads(main) {
       <div id="pool-filters" class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-5"></div>
     </div>
     ${leadView === 'unassigned' ? `<div id="assign-panel" class="panel p-3 sm:p-4 mb-3"></div>` : ''}
+    ${leadView === 'followups' ? reminderCountsHtml() : ''}
     <div id="pool-bulk" class="hidden sticky top-[61px] z-30 mb-3 rounded-2xl bg-brand text-white p-3 shadow-lg"></div>
     <div id="pool-meta" class="text-sm text-slate-500 mb-2"></div>
     <div id="pool-list"></div>`;
@@ -2422,6 +2439,7 @@ function renderTeam(main) {
     </div>
     <div id="team-achieved" class="mb-4"></div>
     <div class="flex flex-wrap gap-2 mb-3">${['Today','This Week','This Month','All Time'].map((p) => `<button onclick="setPeriod('${p}')" class="tab-chip ${p === reportPeriod ? 'tab-chip-on' : 'tab-chip-off'}">${p}</button>`).join('')}</div>
+    ${reminderCountsHtml()}
     <div class="panel table-wrap">
       <table class="data-table"><thead><tr><th>Caller</th><th>Leads</th><th>Calls</th><th>Due</th><th>Sold</th><th>Conv.</th><th>Work</th><th>Break</th><th>Idle</th><th>Premium</th></tr></thead>
       <tbody>${rows.map((r) => `<tr class="cursor-pointer hover:bg-blue-50" onclick="openTeamDrill('${r.u.id}')"><td class="font-medium text-brand">${esc(displayName(r.u))}</td><td class="tabular">${r.leads}</td><td class="tabular">${r.callsToday}</td><td class="tabular">${r.due}</td><td class="tabular">${r.sold}</td><td class="tabular">${r.rate}%</td><td class="tabular">${formatDuration(r.work)}</td><td class="tabular">${formatHoursMins(r.brk)}${r.excess ? ` <span class="text-rose-600">+${formatHoursMins(r.excess)}</span>` : ''}</td><td class="tabular">${r.idle}</td><td class="tabular">${inr(r.premium)}</td></tr>`).join('')}</tbody></table>
@@ -2798,6 +2816,11 @@ function renderSettings(main) {
           <label class="text-sm">Allowed break minutes<input id="set-break" type="number" min="15" max="240" value="${esc(settings.allowed_break_minutes || 90)}" class="field mt-1"></label>
           <p class="text-xs text-slate-500">Default daily break allowance for telecallers. Override it per user from Users. Default is 90 minutes.</p>
           <button onclick="saveSettings()" class="btn-primary">Save settings</button>
+          <h2 class="font-semibold mt-4">Follow-up reminders</h2>
+          <label class="flex items-center gap-2 text-sm"><input id="pref-reminder-sound" type="checkbox" ${me.reminder_sound !== false ? 'checked' : ''}> Reminder sound</label>
+          <label class="flex items-center gap-2 text-sm"><input id="pref-reminder-browser" type="checkbox" ${me.reminder_browser_notify ? 'checked' : ''}> Browser notifications</label>
+          <p class="text-xs text-slate-500">These reminder alerts are for telecaller follow-up times. Date-only follow-ups use the shift start time in IST.</p>
+          <button onclick="saveReminderPrefs()" class="btn-ghost">Save reminder settings</button>
         </div>
       </div>
       <div class="panel p-4">
@@ -2927,6 +2950,7 @@ async function resumeWorking() {
   toast('Welcome back. Keep calling.', 'success');
   renderShell();
   syncMobileAlertPill();
+  checkFollowUpReminders();
 }
 function checkIdle() {
   const pill = $('hours-pill');
@@ -2960,6 +2984,263 @@ function checkIdle() {
     if (inWorkingHours()) showIdleWarning();
   }
 }
+function defaultFollowUpTime() {
+  return hhmm(settings.shift_start) || '09:30';
+}
+function followUpSlotKey(l) {
+  const time = hhmm(l.follow_up_time) || 'default';
+  return l.id + '|' + (l.follow_up || '') + '|' + time;
+}
+function followUpDueAt(l) {
+  if (!l?.follow_up) return null;
+  const time = hhmm(l.follow_up_time) || defaultFollowUpTime();
+  return l.follow_up + 'T' + time;
+}
+function followUpIsDue(l) {
+  const due = followUpDueAt(l);
+  if (!due) return false;
+  const now = istParts();
+  const stamp = now.date + 'T' + now.time;
+  return stamp >= due;
+}
+function reminderHandled(l) {
+  const slot = followUpSlotKey(l);
+  if (l.reminder_slot && l.reminder_slot !== slot) return false;
+  if (l.snoozed_until && new Date(l.snoozed_until).getTime() > Date.now()) return true;
+  if (l.reminder_acknowledged_at || l.reminder_dismissed_at) return true;
+  return false;
+}
+function dueFollowUpLeads() {
+  if (!me || me.role !== 'caller') return [];
+  return leads.filter((l) => l.assigned_to === me.id && !closed(l) && l.follow_up && followUpIsDue(l) && !reminderHandled(l));
+}
+function missedFollowUpCount(userId) {
+  return leads.filter((l) => l.assigned_to === userId && !closed(l) && l.follow_up && followUpIsDue(l) && !l.reminder_acknowledged_at).length;
+}
+function reminderCountsHtml() {
+  const rows = callers().map((u) => ({ u, missed: missedFollowUpCount(u.id) })).filter((r) => r.missed);
+  return `<div class="panel p-3 sm:p-4 mb-3">
+    <h3 class="font-semibold mb-2">Overdue / missed follow-up reminders</h3>
+    ${rows.map((r) => `<div class="flex items-center justify-between gap-2 text-sm py-1 border-b border-slate-100 last:border-0"><span>${esc(displayName(r.u))}</span><b class="tabular text-rose-700">${r.missed}</b></div>`).join('') || '<p class="text-sm text-slate-500">No overdue follow-up reminders right now.</p>'}
+  </div>`;
+}
+function callerCanReceiveReminders() {
+  return me?.role === 'caller' && presenceOnline() && !idleOpen && !onBreak && document.visibilityState !== 'hidden';
+}
+function unlockReminderAudio() {
+  reminderAudioReady = true;
+}
+function playReminderSound() {
+  if (me?.reminder_sound === false || !reminderAudioReady) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = 740;
+    gain.gain.value = 0.05;
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.22);
+  } catch (e) {}
+}
+function pushBrowserReminder(l) {
+  if (!me?.reminder_browser_notify || !('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    new Notification('Follow-up reminder · ' + (l.name || 'Lead'), {
+      body: [l.phone, l.place, l.product, l.owner_lock_code, l.remarks].filter(Boolean).join(' · '),
+      tag: 'followup-' + followUpSlotKey(l)
+    });
+  } catch (e) {}
+}
+function reminderCardHtml(l) {
+  return `<article class="reminder-card" data-reminder-id="${l.id}">
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <div class="page-kicker">FOLLOW-UP DUE</div>
+        <h3>${esc(l.name || 'Lead')}</h3>
+      </div>
+      <button onclick="dismissFollowUpReminder(${l.id})" class="text-slate-400 text-lg leading-none" aria-label="Dismiss reminder">×</button>
+    </div>
+    <div class="reminder-meta">
+      <div>${esc(l.phone || '—')} · ${esc(l.place || '—')} · ${esc(l.product || '—')}</div>
+      <div>Lock code: <b>${esc(l.owner_lock_code || '—')}</b></div>
+      <div>${esc(l.remarks || 'No follow-up remark')}</div>
+      <div>Scheduled ${esc(l.follow_up)} ${esc(hhmm(l.follow_up_time) || defaultFollowUpTime())} IST</div>
+    </div>
+    <div class="reminder-actions">
+      <a href="tel:${esc(l.phone)}" onclick="openFollowUpLead(${l.id})" class="btn-primary text-sm">Call / Open Lead</a>
+      <button onclick="snoozeFollowUpReminder(${l.id}, 5)" class="btn-ghost text-sm">5m</button>
+      <button onclick="snoozeFollowUpReminder(${l.id}, 15)" class="btn-ghost text-sm">15m</button>
+      <button onclick="snoozeFollowUpReminder(${l.id}, 30)" class="btn-ghost text-sm">30m</button>
+      <button onclick="snoozeFollowUpReminder(${l.id}, 60)" class="btn-ghost text-sm">1h</button>
+      <button onclick="completeFollowUpReminder(${l.id})" class="btn-ghost text-sm">Mark Completed</button>
+      <button onclick="openRescheduleReminder(${l.id})" class="btn-ghost text-sm">Reschedule</button>
+    </div>
+  </article>`;
+}
+function renderReminderStack() {
+  const box = $('reminder-stack');
+  if (!box) return;
+  const cards = [...reminderOpen].map((id) => leads.find((l) => l.id === id)).filter(Boolean);
+  box.innerHTML = cards.map(reminderCardHtml).join('');
+  icons();
+}
+function showFollowUpReminder(l) {
+  if (reminderOpen.has(l.id)) return;
+  reminderOpen.add(l.id);
+  playReminderSound();
+  pushBrowserReminder(l);
+  renderReminderStack();
+}
+function hideFollowUpReminder(id) {
+  reminderOpen.delete(id);
+  renderReminderStack();
+}
+function checkFollowUpReminders() {
+  if (!me || me.role !== 'caller') {
+    reminderOpen.clear();
+    renderReminderStack();
+    return;
+  }
+  const due = dueFollowUpLeads();
+  [...reminderOpen].forEach((id) => {
+    if (!due.some((l) => l.id === id)) hideFollowUpReminder(id);
+  });
+  if (!callerCanReceiveReminders()) return;
+  due.forEach(showFollowUpReminder);
+}
+async function refreshReminderLeads() {
+  if (!me || me.role !== 'caller') return;
+  const res = await db.from('leads').select().eq('assigned_to', me.id);
+  if (res.error || !res.data) return;
+  const map = new Map(res.data.map((l) => [l.id, l]));
+  leads = leads.map((l) => map.get(l.id) || l);
+  res.data.forEach((l) => { if (!leads.some((x) => x.id === l.id)) leads.push(l); });
+  checkFollowUpReminders();
+}
+function startReminderWatch() {
+  stopReminderWatch();
+  if (!me || me.role !== 'caller') return;
+  reminderTimer = setInterval(checkFollowUpReminders, 20000);
+  reminderPollTimer = setInterval(refreshReminderLeads, 30000);
+  reminderChannel = db.channel('followup-reminders-' + me.id)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'leads', filter: 'assigned_to=eq.' + me.id }, (payload) => {
+      const row = payload.new && payload.new.id ? payload.new : null;
+      if (payload.eventType === 'DELETE' && payload.old?.id) {
+        leads = leads.filter((l) => l.id !== payload.old.id);
+      } else if (row) {
+        const idx = leads.findIndex((l) => l.id === row.id);
+        if (idx >= 0) leads[idx] = { ...leads[idx], ...row };
+        else leads.push(row);
+      }
+      checkFollowUpReminders();
+    })
+    .subscribe();
+  document.addEventListener('visibilitychange', checkFollowUpReminders);
+  checkFollowUpReminders();
+}
+function stopReminderWatch() {
+  clearInterval(reminderTimer);
+  clearInterval(reminderPollTimer);
+  reminderTimer = reminderPollTimer = null;
+  if (reminderChannel) {
+    db.removeChannel(reminderChannel);
+    reminderChannel = null;
+  }
+  document.removeEventListener('visibilitychange', checkFollowUpReminders);
+  reminderOpen.clear();
+  renderReminderStack();
+}
+async function persistReminder(id, action, extra = {}) {
+  const res = await db.rpc('set_followup_reminder', {
+    p_lead: id,
+    p_action: action,
+    p_snooze_minutes: extra.minutes || null,
+    p_follow: extra.follow || null,
+    p_follow_time: extra.followTime || null
+  });
+  if (res.error) {
+    if (/snoozed_until|reminder_slot|set_followup_reminder|schema cache|does not exist/i.test(res.error.message)) {
+      toast('Run migration.sql to enable follow-up reminders.', 'warn');
+      return null;
+    }
+    toast(res.error.message, 'error');
+    return null;
+  }
+  const row = res.data;
+  if (row?.id) {
+    const idx = leads.findIndex((l) => l.id === row.id);
+    if (idx >= 0) leads[idx] = { ...leads[idx], ...row };
+  }
+  return row;
+}
+async function snoozeFollowUpReminder(id, minutes) {
+  const row = await persistReminder(id, 'snooze', { minutes });
+  if (!row) return;
+  hideFollowUpReminder(id);
+  toast('Reminder snoozed for ' + (minutes === 60 ? '1 hour' : minutes + ' minutes'), 'success');
+}
+async function dismissFollowUpReminder(id) {
+  const row = await persistReminder(id, 'dismiss');
+  if (!row) return;
+  hideFollowUpReminder(id);
+}
+async function completeFollowUpReminder(id) {
+  const row = await persistReminder(id, 'complete');
+  if (!row) return;
+  hideFollowUpReminder(id);
+  toast('Follow-up marked completed', 'success');
+  if (view === 'leads' || view === 'dashboard') renderMain();
+}
+function openFollowUpLead(id) {
+  persistReminder(id, 'ack');
+  hideFollowUpReminder(id);
+  setView('leads');
+  expanded.add(id);
+  setTimeout(() => { renderList(); const card = document.querySelector('#lead-list'); if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+}
+function openRescheduleReminder(id) {
+  const l = leads.find((x) => x.id === id);
+  if (!l) return;
+  openModal(`<div class="p-5">
+    <h2 class="text-lg font-semibold">Reschedule follow-up</h2>
+    <p class="mt-1 text-sm text-slate-500">${esc(l.name || 'Lead')} · ${esc(l.phone || '')}</p>
+    <label class="text-sm block mt-3">Date<input id="rs-date" type="date" value="${esc(l.follow_up || todayStr())}" class="field mt-1"></label>
+    <label class="text-sm block mt-3">Time (IST)<input id="rs-time" type="time" value="${esc(hhmm(l.follow_up_time) || defaultFollowUpTime())}" class="field mt-1"></label>
+    <div class="mt-4 flex gap-2">
+      <button onclick="closeModal()" class="btn-ghost flex-1">Cancel</button>
+      <button onclick="saveRescheduleReminder(${id})" class="btn-primary flex-1">Save</button>
+    </div>
+  </div>`);
+}
+async function saveRescheduleReminder(id) {
+  const follow = $('rs-date')?.value;
+  const followTime = $('rs-time')?.value || null;
+  if (!follow) return toast('Choose a follow-up date', 'error');
+  const row = await persistReminder(id, 'reschedule', { follow, followTime });
+  if (!row) return;
+  closeModal();
+  hideFollowUpReminder(id);
+  toast('Follow-up rescheduled', 'success');
+}
+async function saveReminderPrefs() {
+  const sound = !!$('pref-reminder-sound')?.checked;
+  const browser = !!$('pref-reminder-browser')?.checked;
+  if (browser && 'Notification' in window && Notification.permission !== 'granted') {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') {
+      $('pref-reminder-browser').checked = false;
+      toast('Browser notifications were not allowed', 'warn');
+    }
+  }
+  const res = await db.rpc('save_reminder_prefs', { p_sound: sound, p_browser: !!$('pref-reminder-browser')?.checked });
+  if (res.error) {
+    const fallback = await db.from('profiles').update({ reminder_sound: sound, reminder_browser_notify: !!$('pref-reminder-browser')?.checked }).eq('id', me.id);
+    if (fallback.error) return toast(res.error.message, 'error');
+  }
+  me = { ...me, reminder_sound: sound, reminder_browser_notify: !!$('pref-reminder-browser')?.checked };
+  toast('Reminder settings saved', 'success');
+}
+
 function startTrackers() {
   stopTrackers();
   lastActivity = Date.now();
@@ -2987,6 +3268,8 @@ function startTrackers() {
       breakOver.textContent = 'Exceeding Limit Warning · overtime ' + formatDuration(excessBreakSeconds());
     }
   }, 1000);
+  ['click', 'keydown', 'touchstart'].forEach((ev) => window.addEventListener(ev, unlockReminderAudio, { once: true, passive: true }));
+  startReminderWatch();
 }
 function onUserActivity() {
   if (!idleOpen && !onBreak) lastActivity = Date.now();
@@ -2997,6 +3280,7 @@ function stopTrackers() {
   idleTimer = syncTimer = presenceTimer = workClockTimer = null;
   idleOpen = false;
   idleBanner.classList.add('hidden');
+  stopReminderWatch();
 }
 
 function qupStartMonth() {
@@ -3523,6 +3807,9 @@ function openQueueCard() {
         <label class="text-sm">Follow-up Date
           <input id="q-follow" type="date" class="field mt-1" oninput="syncQueueForm()">
         </label>
+        <label class="text-sm">Follow-up Time (IST)
+          <input id="q-follow-time" type="time" class="field mt-1">
+        </label>
         <label class="text-sm">Customer note
           <textarea id="q-note" rows="3" class="field mt-1" placeholder="What did the customer say?" oninput="syncQueueForm()"></textarea>
         </label>
@@ -3551,10 +3838,11 @@ async function saveQueueFeedback() {
   if (!l || !queueFormValid()) return toast('Complete call status, follow-up date if needed, and a customer note', 'error');
   const status = $('q-status').value;
   const follow = $('q-follow').value || null;
+  const followTime = $('q-follow-time')?.value || null;
   const remarks = $('q-note').value.trim();
   const premium = Number($('q-premium').value) || 0;
   try {
-    ok(await db.rpc('log_call', { p_lead: l.id, p_status: status, p_follow: follow, p_premium: premium, p_remarks: remarks }));
+    ok(await db.rpc('log_call', { p_lead: l.id, p_status: status, p_follow: follow, p_premium: premium, p_remarks: remarks, p_follow_time: followTime }));
     await db.rpc('bump_attendance_calls');
     markActive(true);
     await heartbeat(true);
@@ -3598,6 +3886,15 @@ function renderProfile(main) {
           <input id="pw-next" type="password" placeholder="New password" class="field">
           <input id="pw-confirm" type="password" placeholder="Confirm new password" class="field">
           <button onclick="changeOwnPassword()" class="btn-primary">Update password</button>
+        </div>
+      </div>
+      <div class="panel p-4 lg:col-span-2">
+        <h3 class="font-semibold mb-3">Follow-up reminders</h3>
+        <div class="grid gap-3">
+          <label class="flex items-center gap-2 text-sm"><input id="pref-reminder-sound" type="checkbox" ${me.reminder_sound !== false ? 'checked' : ''}> Reminder sound</label>
+          <label class="flex items-center gap-2 text-sm"><input id="pref-reminder-browser" type="checkbox" ${me.reminder_browser_notify ? 'checked' : ''}> Browser notifications</label>
+          <p class="text-xs text-slate-500">Sound plays after you interact with the page. Browser notifications ask for permission the first time you enable them.</p>
+          <button onclick="saveReminderPrefs()" class="btn-primary">Save reminder settings</button>
         </div>
       </div>
     </div>
@@ -3658,7 +3955,9 @@ Object.assign(window, {
   startWork, toggleBreak, syncQueueForm, saveQueueFeedback, saveProfilePhoto, changeOwnPassword,
   openAchievers, exportAchievers, applyReportFilters, resetReportWeek, exportStaffReport,
   setExcelFilter, setLeadView, assignNextBatch, assignFromTo, openTeamDrill, saveCompanyLogo,
-  ackManagerAlert, exportExcelRows, togglePoolSelect, reclaimPoolLeads, openReassignLead
+  ackManagerAlert, exportExcelRows, togglePoolSelect, reclaimPoolLeads, openReassignLead,
+  snoozeFollowUpReminder, dismissFollowUpReminder, completeFollowUpReminder, openFollowUpLead,
+  openRescheduleReminder, saveRescheduleReminder, saveReminderPrefs
 });
 
 start();
