@@ -2,7 +2,9 @@ create table profiles(id uuid primary key references auth.users on delete cascad
   username text, role text not null default 'caller' check(role in('admin','caller')), active boolean not null default false);
 create table leads(id bigint generated always as identity primary key, name text, phone text not null unique,
   place text, product text, assigned_to uuid references profiles, status text not null default 'New',
-  follow_up date, premium numeric default 0, remarks text, last_called timestamptz, created_at timestamptz default now());
+  follow_up date, premium numeric default 0, remarks text, last_called timestamptz, created_at timestamptz default now(),
+  assigned_at timestamptz, is_reclaimed boolean not null default false, last_assigned_to uuid references profiles,
+  last_activity_at timestamptz, reclaimed_at timestamptz);
 create table calls(id bigint generated always as identity primary key, lead_id bigint references leads on delete cascade,
   caller uuid references profiles, status text, remarks text, at timestamptz default now());
 

@@ -1858,6 +1858,7 @@ begin
       else lost_reason
     end,
     last_called = now(),
+    last_activity_at = now(),
     sold_at = case
       when p_status = 'Closed - Sold' and lead_row.status is distinct from 'Closed - Sold' then now()
       when p_status = 'Closed - Sold' then coalesce(lead_row.sold_at, now())
@@ -1905,3 +1906,720 @@ begin
   end;
 end
 $$;
+
+-- =============================================================================
+-- Bulk lead pool, assignment, and unattended recycle.
+-- =============================================================================
+
+alter table leads alter column place drop not null;
+alter table leads alter column product drop not null;
+alter table leads add column if not exists assigned_at timestamptz;
+alter table leads add column if not exists is_reclaimed boolean not null default false;
+alter table leads add column if not exists last_assigned_to uuid references profiles(id) on delete set null;
+alter table leads add column if not exists last_activity_at timestamptz;
+alter table leads add column if not exists reclaimed_at timestamptz;
+
+alter table crm_settings add column if not exists unattended_recycle_days int not null default 3;
+alter table crm_settings drop constraint if exists crm_settings_unattended_recycle_days_check;
+alter table crm_settings add constraint crm_settings_unattended_recycle_days_check
+  check (unattended_recycle_days between 3 and 5);
+
+alter table leads disable trigger leads_lock_owner;
+update leads
+set assigned_at = coalesce(assigned_at, created_at, now())
+where assigned_to is not null and assigned_at is null;
+
+update leads
+set last_activity_at = coalesce(last_activity_at, last_called, created_at, now())
+where last_activity_at is null;
+alter table leads enable trigger leads_lock_owner;
+
+create index if not exists leads_unassigned_pool_idx
+  on leads (created_at desc)
+  where assigned_to is null;
+create index if not exists leads_assigned_at_idx
+  on leads (assigned_to, assigned_at)
+  where assigned_to is not null;
+
+create or replace function stamp_lead_assignment()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.assigned_to is not null then
+      new.assigned_at := coalesce(new.assigned_at, now());
+    end if;
+    new.last_activity_at := coalesce(new.last_activity_at, now());
+    return new;
+  end if;
+  if new.assigned_to is distinct from old.assigned_to then
+    if new.assigned_to is not null then
+      new.assigned_at := now();
+      new.is_reclaimed := false;
+      if new.status = 'Unassigned' then
+        new.status := 'New';
+      end if;
+    else
+      new.last_assigned_to := old.assigned_to;
+      new.assigned_at := null;
+    end if;
+  end if;
+  if new.last_called is distinct from old.last_called then
+    new.last_activity_at := now();
+  end if;
+  return new;
+end
+$$;
+
+drop trigger if exists leads_stamp_assignment on leads;
+create trigger leads_stamp_assignment
+before insert or update on leads
+for each row
+execute function stamp_lead_assignment();
+
+create or replace function lead_is_protected_from_recycle(p_lead leads)
+returns boolean
+language sql
+stable
+as $$
+  select
+    p_lead.last_called is not null
+    or p_lead.follow_up is not null
+    or nullif(trim(coalesce(p_lead.remarks, '')), '') is not null
+    or p_lead.status not in ('New', 'Unassigned')
+    or exists (select 1 from calls c where c.lead_id = p_lead.id)
+$$;
+
+create or replace function recycle_unattended_leads()
+returns int
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  recycle_days int := 3;
+  recycled int := 0;
+begin
+  if auth.uid() is not null and not is_admin() then
+    raise exception 'Admin only';
+  end if;
+  select coalesce(unattended_recycle_days, 3) into recycle_days from crm_settings where id = 1;
+
+  update leads l
+  set
+    last_assigned_to = l.assigned_to,
+    assigned_to = null,
+    assigned_at = null,
+    status = 'Unassigned',
+    is_reclaimed = true,
+    reclaimed_at = now()
+  where l.assigned_to is not null
+    and coalesce(l.assigned_at, l.created_at) < now() - make_interval(days => recycle_days)
+    and not lead_is_protected_from_recycle(l);
+
+  get diagnostics recycled = row_count;
+  return recycled;
+end
+$$;
+
+create or replace function assign_leads(p_ids bigint[], p_user uuid)
+returns int
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  updated int := 0;
+begin
+  if auth.uid() is null or not is_admin() then
+    raise exception 'Admin only';
+  end if;
+  if p_user is null or not exists (select 1 from profiles where id = p_user and role = 'caller' and active) then
+    raise exception 'Choose an active telecaller';
+  end if;
+  if p_ids is null or array_length(p_ids, 1) is null then
+    raise exception 'Select at least one lead';
+  end if;
+  update leads
+  set assigned_to = p_user
+  where id = any(p_ids);
+  get diagnostics updated = row_count;
+  return updated;
+end
+$$;
+
+create or replace function reclaim_leads(p_ids bigint[])
+returns int
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  updated int := 0;
+begin
+  if auth.uid() is null or not is_admin() then
+    raise exception 'Admin only';
+  end if;
+  if p_ids is null or array_length(p_ids, 1) is null then
+    raise exception 'Select at least one lead';
+  end if;
+  update leads
+  set
+    last_assigned_to = assigned_to,
+    assigned_to = null,
+    assigned_at = null,
+    status = case when status in ('Closed - Sold', 'Do Not Call') then status else 'Unassigned' end,
+    is_reclaimed = true,
+    reclaimed_at = now()
+  where id = any(p_ids)
+    and assigned_to is not null
+    and status not in ('Closed - Sold', 'Do Not Call');
+  get diagnostics updated = row_count;
+  return updated;
+end
+$$;
+
+create or replace function import_pool_leads(p_rows jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  item jsonb;
+  v_name text;
+  v_phone text;
+  v_place text;
+  v_product text;
+  v_id bigint;
+  inserted int := 0;
+  duplicates int := 0;
+  invalid int := 0;
+  inserted_ids bigint[] := '{}';
+begin
+  if auth.uid() is null or not is_admin() then
+    raise exception 'Admin only';
+  end if;
+  if p_rows is null or jsonb_typeof(p_rows) <> 'array' then
+    raise exception 'No rows to import';
+  end if;
+
+  for item in select value from jsonb_array_elements(p_rows)
+  loop
+    v_name := nullif(trim(coalesce(item->>'name', '')), '');
+    v_phone := regexp_replace(coalesce(item->>'phone', ''), '\D', '', 'g');
+    if length(v_phone) = 12 and v_phone like '91%' then
+      v_phone := substr(v_phone, 3);
+    end if;
+    if length(v_phone) = 11 and v_phone like '0%' then
+      v_phone := substr(v_phone, 2);
+    end if;
+    v_place := nullif(trim(coalesce(item->>'place', '')), '');
+    v_product := nullif(trim(coalesce(item->>'product', '')), '');
+
+    if v_name is null or v_phone !~ '^\d{10}$' then
+      invalid := invalid + 1;
+      continue;
+    end if;
+    if phone_is_dnc(v_phone) or exists (select 1 from leads where phone = v_phone) then
+      duplicates := duplicates + 1;
+      continue;
+    end if;
+
+    begin
+      insert into leads (name, phone, place, product, assigned_to, status, source, is_reclaimed)
+      values (v_name, v_phone, v_place, v_product, null, 'New', 'import', false)
+      returning id into v_id;
+      inserted := inserted + 1;
+      inserted_ids := inserted_ids || v_id;
+    exception when unique_violation then
+      duplicates := duplicates + 1;
+    end;
+  end loop;
+
+  return jsonb_build_object(
+    'inserted', inserted,
+    'duplicates', duplicates,
+    'invalid', invalid,
+    'ids', to_jsonb(inserted_ids)
+  );
+end
+$$;
+
+revoke execute on function stamp_lead_assignment() from public, anon, authenticated;
+revoke execute on function lead_is_protected_from_recycle(leads) from public, anon, authenticated;
+revoke execute on function recycle_unattended_leads() from public, anon;
+revoke execute on function assign_leads(bigint[], uuid) from public, anon;
+revoke execute on function reclaim_leads(bigint[]) from public, anon;
+revoke execute on function import_pool_leads(jsonb) from public, anon;
+grant execute on function recycle_unattended_leads() to authenticated;
+grant execute on function assign_leads(bigint[], uuid) to authenticated;
+grant execute on function reclaim_leads(bigint[]) to authenticated;
+grant execute on function import_pool_leads(jsonb) to authenticated;
+grant execute on function recycle_unattended_leads() to service_role;
+grant execute on function assign_leads(bigint[], uuid) to service_role;
+grant execute on function reclaim_leads(bigint[]) to service_role;
+grant execute on function import_pool_leads(jsonb) to service_role;
+
+do $$
+begin
+  begin
+    execute 'drop trigger if exists leads_stamp_assignment on leads';
+    execute 'create trigger leads_stamp_assignment before insert or update on leads for each row execute function stamp_lead_assignment()';
+  exception when others then
+    execute 'drop trigger if exists leads_stamp_assignment on leads';
+    execute 'create trigger leads_stamp_assignment before insert or update on leads for each row execute procedure stamp_lead_assignment()';
+  end;
+  begin
+    create extension if not exists pg_cron;
+    perform cron.unschedule(jobid) from cron.job where jobname = 'recycle-unattended-leads';
+    perform cron.schedule('recycle-unattended-leads', '15 * * * *', 'select public.recycle_unattended_leads()');
+  exception when others then
+    null;
+  end;
+end
+$$;
+
+-- =============================================================================
+-- QVP aliases, break allowance, weekly staff reports.
+-- Existing qup_* tables and RPCs stay in place so saved targets keep working.
+-- =============================================================================
+
+alter table crm_settings add column if not exists allowed_break_minutes int not null default 90;
+alter table crm_settings drop constraint if exists crm_settings_allowed_break_minutes_check;
+alter table crm_settings add constraint crm_settings_allowed_break_minutes_check
+  check (allowed_break_minutes between 15 and 240);
+
+alter table profiles add column if not exists allowed_break_minutes int;
+alter table profiles drop constraint if exists profiles_allowed_break_minutes_check;
+alter table profiles add constraint profiles_allowed_break_minutes_check
+  check (allowed_break_minutes is null or allowed_break_minutes between 15 and 240);
+
+alter table caller_presence add column if not exists on_break boolean not null default false;
+alter table caller_presence add column if not exists break_started_at timestamptz;
+alter table caller_presence add column if not exists break_seconds int not null default 0;
+alter table caller_presence add column if not exists break_warned boolean not null default false;
+
+alter table attendance add column if not exists break_seconds int not null default 0;
+alter table attendance add column if not exists excess_break_seconds int not null default 0;
+alter table attendance add column if not exists break_limit_hit boolean not null default false;
+
+create table if not exists break_sessions (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references profiles(id) on delete cascade,
+  work_date date not null,
+  started_at timestamptz not null default now(),
+  ended_at timestamptz,
+  duration_seconds int not null default 0
+);
+create index if not exists break_sessions_user_date_idx on break_sessions (user_id, work_date desc);
+create index if not exists break_sessions_open_idx on break_sessions (user_id) where ended_at is null;
+
+alter table break_sessions enable row level security;
+drop policy if exists break_sessions_own on break_sessions;
+create policy break_sessions_own on break_sessions
+  for select to authenticated
+  using (user_id = (select auth.uid()) and (select is_active()));
+drop policy if exists break_sessions_admin on break_sessions;
+create policy break_sessions_admin on break_sessions
+  for select to authenticated
+  using ((select is_admin()));
+
+grant select on table break_sessions to authenticated;
+grant select, insert, update, delete on table break_sessions to service_role;
+
+create or replace function allowed_break_for(p_user uuid)
+returns int
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(
+    (select allowed_break_minutes from profiles where id = p_user),
+    (select allowed_break_minutes from crm_settings where id = 1),
+    90
+  );
+$$;
+
+create or replace function sync_break_attendance(p_user uuid, p_break_seconds int)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  allowed int := allowed_break_for(p_user);
+  excess int := greatest(0, p_break_seconds - allowed * 60);
+begin
+  update attendance
+    set break_seconds = p_break_seconds,
+        excess_break_seconds = excess,
+        break_limit_hit = excess > 0
+    where user_id = p_user and work_date = ist_today();
+end
+$$;
+
+create or replace function heartbeat_presence(p_active boolean default true)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  timeout_min int := 15;
+  rec caller_presence%rowtype;
+  elapsed int := 0;
+  today date := ist_today();
+  allowed int := 90;
+  excess int := 0;
+begin
+  if uid is null or not is_active() then
+    raise exception 'Not allowed';
+  end if;
+  select coalesce(idle_timeout_min, 15) into timeout_min from crm_settings where id = 1;
+  allowed := allowed_break_for(uid);
+
+  insert into caller_presence (user_id, work_date, online, last_active_at, working_seconds, tick_at)
+  values (uid, today, true, now(), 0, now())
+  on conflict (user_id) do nothing;
+
+  select * into rec from caller_presence where user_id = uid for update;
+  if rec.work_date is distinct from today then
+    rec.work_date := today;
+    rec.working_seconds := 0;
+    rec.break_seconds := 0;
+    rec.break_warned := false;
+    rec.on_break := false;
+    rec.break_started_at := null;
+    rec.online := true;
+    rec.tick_at := now();
+    rec.last_active_at := now();
+  end if;
+
+  if rec.tick_at is not null then
+    elapsed := greatest(0, floor(extract(epoch from (now() - rec.tick_at)))::int);
+  end if;
+
+  if rec.on_break then
+    rec.break_seconds := rec.break_seconds + elapsed;
+    rec.online := false;
+  elsif rec.online then
+    if rec.last_active_at < now() - make_interval(mins => timeout_min) then
+      elapsed := 0;
+      rec.online := false;
+    elsif elapsed > timeout_min * 60 then
+      elapsed := timeout_min * 60;
+    end if;
+    rec.working_seconds := rec.working_seconds + elapsed;
+  end if;
+
+  if rec.on_break then
+    rec.online := false;
+  elsif p_active then
+    rec.online := true;
+    rec.last_active_at := now();
+  else
+    rec.online := false;
+  end if;
+
+  rec.tick_at := now();
+  rec.work_date := today;
+  excess := greatest(0, rec.break_seconds - allowed * 60);
+
+  if excess > 0 and not rec.break_warned then
+    insert into activity_logs (user_id, kind, detail)
+    values (uid, 'break_overtime', 'Break exceeded allowance by ' || excess || ' seconds');
+    rec.break_warned := true;
+  end if;
+
+  update caller_presence set
+    work_date = rec.work_date,
+    online = rec.online,
+    last_active_at = rec.last_active_at,
+    working_seconds = rec.working_seconds,
+    tick_at = rec.tick_at,
+    on_break = rec.on_break,
+    break_started_at = rec.break_started_at,
+    break_seconds = rec.break_seconds,
+    break_warned = rec.break_warned
+  where user_id = uid;
+
+  update attendance
+    set working_seconds = rec.working_seconds,
+        presence = case when rec.online then 'online' else 'offline' end,
+        last_active_at = rec.last_active_at
+    where user_id = uid and work_date = today;
+  perform sync_break_attendance(uid, rec.break_seconds);
+
+  return jsonb_build_object(
+    'online', rec.online,
+    'working_seconds', rec.working_seconds,
+    'idle_timeout_min', timeout_min,
+    'last_active_at', rec.last_active_at,
+    'on_break', rec.on_break,
+    'break_started_at', rec.break_started_at,
+    'break_seconds', rec.break_seconds,
+    'allowed_break_minutes', allowed,
+    'remaining_break_seconds', greatest(0, allowed * 60 - rec.break_seconds),
+    'excess_break_seconds', excess
+  );
+end
+$$;
+
+create or replace function start_break()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+begin
+  if uid is null or not is_active() then
+    raise exception 'Not allowed';
+  end if;
+  perform heartbeat_presence(false);
+  update caller_presence
+    set on_break = true,
+        break_started_at = coalesce(break_started_at, now()),
+        online = false,
+        tick_at = now()
+    where user_id = uid;
+  if not exists (select 1 from break_sessions where user_id = uid and ended_at is null) then
+    insert into break_sessions (user_id, work_date, started_at)
+    values (uid, ist_today(), now());
+  end if;
+  insert into activity_logs (user_id, kind, detail)
+  values (uid, 'break_start', 'Break started');
+  return heartbeat_presence(false);
+end
+$$;
+
+create or replace function end_break()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  started timestamptz;
+begin
+  if uid is null or not is_active() then
+    raise exception 'Not allowed';
+  end if;
+  perform heartbeat_presence(false);
+  select break_started_at into started from caller_presence where user_id = uid;
+  update break_sessions
+    set ended_at = now(),
+        duration_seconds = greatest(0, floor(extract(epoch from (now() - started_at)))::int)
+    where user_id = uid and ended_at is null;
+  update caller_presence
+    set on_break = false,
+        break_started_at = null,
+        online = true,
+        last_active_at = now(),
+        tick_at = now()
+    where user_id = uid;
+  insert into activity_logs (user_id, kind, detail)
+  values (uid, 'break_end', 'Break ended');
+  return heartbeat_presence(true);
+end
+$$;
+
+create or replace function get_qvp(p_user uuid, p_year int, p_quarter int)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  select get_qup(p_user, p_year, p_quarter);
+$$;
+
+create or replace function save_qvp_targets(
+  p_user uuid, p_year int, p_quarter int, p_month_targets numeric[], p_quarterly_target numeric, p_override boolean
+)
+returns jsonb
+language sql
+security invoker
+set search_path = public
+as $$
+  select save_qup_targets(p_user, p_year, p_quarter, p_month_targets, p_quarterly_target, p_override);
+$$;
+
+create or replace function save_qvp_slabs(p_year int, p_quarter int, p_slabs jsonb)
+returns jsonb
+language sql
+security invoker
+set search_path = public
+as $$
+  select save_qup_slabs(p_year, p_quarter, p_slabs);
+$$;
+
+create or replace function save_qvp_calendar(p_q1_start_month int)
+returns int
+language sql
+security invoker
+set search_path = public
+as $$
+  select save_qup_calendar(p_q1_start_month);
+$$;
+
+create or replace function get_qvp_achievers(p_year int, p_quarter int)
+returns jsonb
+language plpgsql
+stable
+security invoker
+set search_path = public
+as $$
+declare
+  rec record;
+  payload jsonb;
+  rows jsonb := '[]'::jsonb;
+begin
+  if auth.uid() is null or not is_admin() then
+    raise exception 'Admin only';
+  end if;
+  for rec in
+    select id, username, full_name, photo_url
+    from profiles
+    where role = 'caller'
+    order by coalesce(full_name, username)
+  loop
+    payload := get_qup(rec.id, p_year, p_quarter);
+    if payload->>'active_threshold' is not null then
+      rows := rows || jsonb_build_array(jsonb_build_object(
+        'user_id', rec.id,
+        'name', coalesce(nullif(rec.full_name, ''), rec.username),
+        'username', rec.username,
+        'photo_url', rec.photo_url,
+        'achievement_percent', payload->'achievement_percent',
+        'active_threshold', payload->'active_threshold',
+        'active_incentive_percent', payload->'active_incentive_percent',
+        'estimated_incentive', payload->'estimated_incentive',
+        'quarterly_achieved', payload->'quarterly_achieved',
+        'quarterly_target', payload->'quarterly_target'
+      ));
+    end if;
+  end loop;
+  return jsonb_build_object('year', p_year, 'quarter', p_quarter, 'count', jsonb_array_length(rows), 'rows', rows);
+end
+$$;
+
+create or replace function get_staff_report(p_from date, p_to date, p_user uuid default null)
+returns jsonb
+language plpgsql
+stable
+security invoker
+set search_path = public
+as $$
+declare
+  rec record;
+  rows jsonb := '[]'::jsonb;
+  calls_taken int;
+  converted int;
+  interested int;
+  not_interested int;
+  work_secs int;
+  break_secs int;
+  excess_secs int;
+  warnings int;
+begin
+  if auth.uid() is null or not is_active() then
+    raise exception 'Not allowed';
+  end if;
+  if not is_admin() and (p_user is null or p_user is distinct from auth.uid()) then
+    raise exception 'Not allowed';
+  end if;
+  if p_from is null or p_to is null or p_to < p_from then
+    raise exception 'Choose a valid date range';
+  end if;
+
+  for rec in
+    select id, username, full_name, photo_url
+    from profiles
+    where role = 'caller'
+      and (p_user is null or id = p_user)
+    order by coalesce(full_name, username)
+  loop
+    select count(*) into calls_taken
+    from calls c
+    where c.caller = rec.id
+      and (timezone('Asia/Kolkata', c.at))::date between p_from and p_to;
+
+    select
+      count(*) filter (where c.status = 'Closed - Sold'),
+      count(*) filter (where c.status = 'Interested'),
+      count(*) filter (where c.status = 'Closed - Not Interested')
+    into converted, interested, not_interested
+    from calls c
+    where c.caller = rec.id
+      and (timezone('Asia/Kolkata', c.at))::date between p_from and p_to;
+
+    select
+      coalesce(sum(a.working_seconds), 0),
+      coalesce(sum(a.break_seconds), 0),
+      coalesce(sum(a.excess_break_seconds), 0),
+      count(*) filter (where a.break_limit_hit)
+    into work_secs, break_secs, excess_secs, warnings
+    from attendance a
+    where a.user_id = rec.id
+      and a.work_date between p_from and p_to;
+
+    rows := rows || jsonb_build_array(jsonb_build_object(
+      'user_id', rec.id,
+      'name', coalesce(nullif(rec.full_name, ''), rec.username),
+      'username', rec.username,
+      'photo_url', rec.photo_url,
+      'working_seconds', work_secs,
+      'calls', calls_taken,
+      'break_seconds', break_secs,
+      'excess_break_seconds', excess_secs,
+      'break_warnings', warnings,
+      'converted', converted,
+      'interested', interested,
+      'not_interested', not_interested
+    ));
+  end loop;
+
+  return jsonb_build_object('from', p_from, 'to', p_to, 'rows', rows);
+end
+$$;
+
+revoke execute on function allowed_break_for(uuid) from public, anon;
+revoke execute on function sync_break_attendance(uuid, int) from public, anon, authenticated;
+revoke execute on function heartbeat_presence(boolean) from public, anon;
+revoke execute on function start_break() from public, anon;
+revoke execute on function end_break() from public, anon;
+revoke execute on function get_qvp(uuid, int, int) from public, anon;
+revoke execute on function save_qvp_targets(uuid, int, int, numeric[], numeric, boolean) from public, anon;
+revoke execute on function save_qvp_slabs(int, int, jsonb) from public, anon;
+revoke execute on function save_qvp_calendar(int) from public, anon;
+revoke execute on function get_qvp_achievers(int, int) from public, anon;
+revoke execute on function get_staff_report(date, date, uuid) from public, anon;
+
+grant execute on function allowed_break_for(uuid) to authenticated;
+grant execute on function heartbeat_presence(boolean) to authenticated;
+grant execute on function start_break() to authenticated;
+grant execute on function end_break() to authenticated;
+grant execute on function get_qvp(uuid, int, int) to authenticated;
+grant execute on function save_qvp_targets(uuid, int, int, numeric[], numeric, boolean) to authenticated;
+grant execute on function save_qvp_slabs(int, int, jsonb) to authenticated;
+grant execute on function save_qvp_calendar(int) to authenticated;
+grant execute on function get_qvp_achievers(int, int) to authenticated;
+grant execute on function get_staff_report(date, date, uuid) to authenticated;
+
+grant execute on function heartbeat_presence(boolean) to service_role;
+grant execute on function start_break() to service_role;
+grant execute on function end_break() to service_role;
+grant execute on function get_qvp(uuid, int, int) to service_role;
+grant execute on function get_qvp_achievers(int, int) to service_role;
+grant execute on function get_staff_report(date, date, uuid) to service_role;
+
+notify pgrst, 'reload schema';

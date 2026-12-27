@@ -28,9 +28,13 @@
   </script>
   <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     html, body { min-height: 100%; background: #F5F7FA; }
-    body { font-family: Manrope, ui-sans-serif, system-ui, sans-serif; color: #0F172A; }
+    body { font-family: Manrope, ui-sans-serif, system-ui, sans-serif; color: #0F172A; font-variant-numeric: tabular-nums; background:
+      radial-gradient(1200px 420px at 8% -10%, rgba(30,94,255,.10), transparent 55%),
+      radial-gradient(900px 380px at 100% 0%, rgba(16,185,129,.08), transparent 50%),
+      #F5F7FA; }
     .safe-bottom { padding-bottom: calc(7.5rem + env(safe-area-inset-bottom)); }
     .skeleton { background: linear-gradient(90deg, #e8eef6 25%, #f8fafc 37%, #e8eef6 63%); background-size: 400% 100%; animation: shimmer 1.2s ease infinite; }
     @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
@@ -42,12 +46,20 @@
     .premium-input, .field { background: #fff; border: 1px solid #e2e8f0; }
     .premium-input:focus, .field:focus { outline: none; box-shadow: 0 0 0 3px rgba(30,94,255,.18); border-color: #1E5EFF; }
     .field { width: 100%; border-radius: 0.75rem; padding: 0.65rem 0.85rem; font-size: 0.875rem; }
-    .btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; border-radius: 0.75rem; background: #1E5EFF; color: #fff; font-weight: 700; padding: 0.65rem 0.95rem; }
-    .btn-primary:hover { background: #2563EB; }
+    .btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; border-radius: 0.9rem; background: #1E5EFF; color: #fff; font-weight: 700; padding: 0.65rem 0.95rem; transition: transform .15s ease, box-shadow .15s ease, background .15s ease; }
+    .btn-primary:hover { background: #2563EB; box-shadow: 0 10px 20px rgba(30,94,255,.22); }
+    .btn-primary:active { transform: translateY(1px); }
     .btn-primary:disabled { opacity: .45; cursor: not-allowed; }
-    .btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; border-radius: 0.75rem; border: 1px solid #e2e8f0; background: #fff; color: #0F172A; font-weight: 600; padding: 0.65rem 0.95rem; }
-    .btn-ghost:hover { background: #F8FAFC; }
-    .panel { border-radius: 1.15rem; background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 10px 24px rgba(15,23,42,.06); border: 1px solid #e2e8f0; }
+    .btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; border-radius: 0.9rem; border: 1px solid #e2e8f0; background: #fff; color: #0F172A; font-weight: 600; padding: 0.65rem 0.95rem; transition: background .15s ease, border-color .15s ease; }
+    .btn-ghost:hover { background: #F8FAFC; border-color: #cbd5e1; }
+    .panel { border-radius: 1.15rem; background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 12px 28px rgba(15,23,42,.06); border: 1px solid #e2e8f0; }
+    .kpi-card { position: relative; overflow: hidden; border-radius: 1.15rem; background: #fff; border: 1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 12px 28px rgba(15,23,42,.06); }
+    .kpi-card:before { content: ''; position: absolute; inset: 0 auto auto 0; width: 100%; height: 100%; background: linear-gradient(135deg, rgba(30,94,255,.08), rgba(99,102,241,.04) 42%, rgba(16,185,129,.06)); pointer-events: none; }
+    .kpi-card > * { position: relative; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .progress-track { position: relative; height: 0.7rem; border-radius: 999px; background: #e8eef6; overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #1E5EFF, #6366F1 55%, #10B981); }
+    .progress-mark { position: absolute; top: -3px; width: 2px; height: 1.05rem; background: rgba(15,23,42,.28); }
     .page-kicker { font-size: 11px; letter-spacing: 0.18em; color: #1E5EFF; font-weight: 700; }
     .page-title { font-size: 1.65rem; line-height: 1.15; margin-top: 0.25rem; font-weight: 800; }
     .table-wrap { overflow-x: auto; }
@@ -58,6 +70,96 @@
     .tab-chip-on { background: #1E5EFF; color: #fff; }
     .tab-chip-off { background: #eef2f7; color: #475569; }
     .avatar { width: 2.25rem; height: 2.25rem; border-radius: 999px; object-fit: cover; background: #1E5EFF; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 800; overflow: hidden; }
+    .login-page { --login-accent: #1E5EFF; --login-accent-2: #10B981; --login-ink: #0F172A; position: relative; min-height: 100vh; overflow: hidden; background: #F5F7FA; color: var(--login-ink); }
+    .login-page[data-role="admin"] { --login-accent: #312E81; --login-accent-2: #C4A35A; --login-ink: #0B1220; background: #F4F6F8; }
+    .login-silk { position: absolute; inset: -12% -8%; pointer-events: none; opacity: 0; transform: translate3d(-3%, 2%, 0); }
+    .login-page.is-enter .login-silk { animation: loginSilk 1.05s cubic-bezier(.22,.8,.28,1) forwards; }
+    .login-page.is-settled .login-silk { opacity: 1; transform: none; }
+    .login-silk-user { background:
+      radial-gradient(720px 380px at 12% 18%, rgba(30,94,255,.18), transparent 58%),
+      radial-gradient(640px 340px at 78% 12%, rgba(14,165,233,.14), transparent 55%),
+      radial-gradient(560px 320px at 62% 88%, rgba(16,185,129,.12), transparent 58%); }
+    .login-silk-admin { background:
+      radial-gradient(740px 400px at 10% 16%, rgba(49,46,129,.18), transparent 58%),
+      radial-gradient(620px 340px at 82% 18%, rgba(30,58,95,.14), transparent 55%),
+      radial-gradient(520px 300px at 58% 90%, rgba(196,163,90,.12), transparent 58%); }
+    .login-page[data-role="user"] .login-silk-admin,
+    .login-page[data-role="admin"] .login-silk-user { opacity: 0; }
+    .login-page[data-role="user"] .login-silk-user,
+    .login-page[data-role="admin"] .login-silk-admin { opacity: 1; }
+    .login-page.is-settled .login-silk { transition: opacity .62s ease, transform .62s ease; }
+    .login-layout { position: relative; z-index: 1; min-height: 100vh; display: grid; }
+    .login-stage { display: none; }
+    .login-mobile-strip { position: relative; overflow: hidden; height: 6.4rem; margin: 0 0 1rem; border-radius: 1.25rem; border: 1px solid rgba(226,232,240,.9); background: rgba(255,255,255,.82); }
+    .login-mobile-strip .login-badge { display: none; }
+    .login-mobile-strip .login-copy-stack { min-height: 2.6rem; }
+    .login-form-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+    .login-card { position: relative; width: 100%; max-width: 28rem; border-radius: 1.5rem; background: rgba(255,255,255,.92); border: 1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 18px 40px rgba(15,23,42,.08); padding: 1.35rem 1.25rem 1.4rem; opacity: 0; transform: translate3d(0, 18px, 0); }
+    .login-page.is-enter .login-card { animation: loginCard .78s .22s cubic-bezier(.22,.8,.28,1) forwards; }
+    .login-page.is-settled .login-card { opacity: 1; transform: none; }
+    .login-card:before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; padding: 1px; background: linear-gradient(120deg, transparent 18%, rgba(30,94,255,.55) 48%, transparent 74%); background-size: 220% 100%; opacity: 0; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; }
+    .login-page[data-role="admin"] .login-card:before { background: linear-gradient(120deg, transparent 18%, rgba(196,163,90,.7) 48%, transparent 74%); background-size: 220% 100%; }
+    .login-page.is-enter .login-card:before { animation: loginShimmer 1.4s .35s ease forwards; }
+    .login-page.is-settled .login-card:before { opacity: 0; }
+    .login-brand, .login-copy { opacity: 0; transform: translate3d(0, 14px, 0); }
+    .login-page.is-enter .login-brand { animation: loginRise .7s .1s cubic-bezier(.22,.8,.28,1) forwards; }
+    .login-page.is-enter .login-copy { animation: loginRise .7s .18s cubic-bezier(.22,.8,.28,1) forwards; }
+    .login-page.is-settled .login-brand, .login-page.is-settled .login-copy { opacity: 1; transform: none; }
+    .login-kicker { font-size: 11px; letter-spacing: .22em; font-weight: 700; color: var(--login-accent); transition: color .6s ease; }
+    .login-copy-stack { position: relative; min-height: 4.6rem; }
+    .login-stage .login-copy-stack { min-height: 11.75rem; }
+    .login-copy-user, .login-copy-admin { transition: opacity .6s ease, transform .6s ease; }
+    .login-copy-admin, .login-page[data-role="admin"] .login-copy-user { position: absolute; inset: 0; opacity: 0; transform: translate3d(0, 8px, 0); pointer-events: none; }
+    .login-page[data-role="admin"] .login-copy-admin { position: relative; opacity: 1; transform: none; pointer-events: auto; }
+    .login-page[data-role="user"] .login-copy-user { position: relative; opacity: 1; transform: none; }
+    .login-toggle { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: .25rem; border-radius: 1rem; background: #eef2f7; margin-bottom: 1rem; }
+    .login-toggle-pill { position: absolute; top: .25rem; bottom: .25rem; left: .25rem; width: calc(50% - .25rem); border-radius: .8rem; background: #1E5EFF; box-shadow: 0 8px 18px rgba(30,94,255,.22); transform: translate3d(100%, 0, 0); transition: transform .6s cubic-bezier(.22,.8,.28,1), background .6s ease, box-shadow .6s ease; }
+    .login-page[data-role="admin"] .login-toggle-pill { transform: translate3d(0, 0, 0); background: #1E1B4B; box-shadow: 0 8px 18px rgba(30,27,75,.24); }
+    .login-toggle button { position: relative; z-index: 1; border: 0; background: transparent; padding: .55rem 0; font-size: .875rem; font-weight: 700; color: #64748b; transition: color .45s ease; }
+    .login-page[data-role="admin"] .login-toggle button[data-mode="admin"],
+    .login-page[data-role="user"] .login-toggle button[data-mode="user"] { color: #fff; }
+    .login-page .premium-input:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--login-accent) 22%, transparent); border-color: var(--login-accent); }
+    .login-submit { width: 100%; border: 0; border-radius: .9rem; background: var(--login-accent); color: #fff; font-weight: 700; padding: .8rem 1rem; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; box-shadow: 0 10px 22px color-mix(in srgb, var(--login-accent) 28%, transparent); transition: background .6s ease, box-shadow .6s ease, transform .15s ease; }
+    .login-submit:hover { filter: brightness(1.05); }
+    .login-submit:active { transform: translateY(1px); }
+    .login-submit:disabled { opacity: .7; cursor: wait; }
+    .login-cta-stack { position: relative; display: inline-grid; }
+    .login-cta-stack span { grid-area: 1 / 1; transition: opacity .55s ease, transform .55s ease; }
+    .login-page[data-role="user"] .login-cta-admin,
+    .login-page[data-role="admin"] .login-cta-user { opacity: 0; transform: translate3d(0, 6px, 0); }
+    .login-scene { position: absolute; inset: 0; transition: opacity .65s ease; }
+    .login-page[data-role="user"] .login-scene-admin,
+    .login-page[data-role="admin"] .login-scene-user { opacity: 0; }
+    .login-badge { position: absolute; border-radius: 999px; padding: .28rem .7rem; font-size: 11px; font-weight: 700; background: rgba(255,255,255,.86); border: 1px solid rgba(226,232,240,.95); box-shadow: 0 8px 18px rgba(15,23,42,.06); animation: loginFloat 5.6s ease-in-out infinite; }
+    .login-ring { position: absolute; border-radius: 999px; border: 1.5px solid rgba(30,94,255,.28); animation: loginRing 4.8s ease-out infinite; }
+    .login-stream { position: absolute; height: 2px; border-radius: 999px; background: linear-gradient(90deg, transparent, rgba(14,165,233,.7), rgba(16,185,129,.55), transparent); animation: loginStream 7.5s linear infinite; }
+    .login-orbit { position: absolute; border-radius: 999px; border: 1px solid rgba(49,46,129,.28); animation: loginSpin 18s linear infinite; }
+    .login-bar { width: .55rem; border-radius: 999px; background: linear-gradient(180deg, #C4A35A, #312E81); transform-origin: bottom center; animation: loginPulse 2.4s ease-in-out infinite; }
+    .login-shake { animation: loginShake .42s ease; }
+    .login-check { width: 1.15rem; height: 1.15rem; }
+    @keyframes loginSilk { from { opacity: 0; transform: translate3d(-3%, 2%, 0); } to { opacity: 1; transform: none; } }
+    @keyframes loginRise { from { opacity: 0; transform: translate3d(0, 14px, 0); } to { opacity: 1; transform: none; } }
+    @keyframes loginCard { from { opacity: 0; transform: translate3d(0, 18px, 0); } to { opacity: 1; transform: none; } }
+    @keyframes loginShimmer { from { opacity: 0; background-position: 120% 0; } 35% { opacity: 1; } to { opacity: 0; background-position: -40% 0; } }
+    @keyframes loginFloat { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -8px, 0); } }
+    @keyframes loginRing { 0% { transform: scale(.72); opacity: .55; } 100% { transform: scale(1.18); opacity: 0; } }
+    @keyframes loginStream { from { transform: translate3d(-18%, 0, 0); } to { transform: translate3d(18%, 0, 0); } }
+    @keyframes loginSpin { to { transform: rotate(360deg); } }
+    @keyframes loginPulse { 0%, 100% { transform: scaleY(.55); opacity: .7; } 50% { transform: scaleY(1); opacity: 1; } }
+    @keyframes loginShake { 0%, 100% { transform: translate3d(0,0,0); } 20% { transform: translate3d(-8px,0,0); } 40% { transform: translate3d(8px,0,0); } 60% { transform: translate3d(-5px,0,0); } 80% { transform: translate3d(5px,0,0); } }
+    @media (min-width: 1024px) {
+      .login-layout { grid-template-columns: 1.05fr .95fr; }
+      .login-stage { display: flex; flex-direction: column; justify-content: space-between; padding: 3rem; position: relative; overflow: hidden; }
+      .login-mobile-strip { display: none; }
+      .login-form-wrap { padding: 2rem; }
+      .login-card { padding: 1.75rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .login-page.is-enter .login-silk, .login-page.is-enter .login-card, .login-page.is-enter .login-brand, .login-page.is-enter .login-copy, .login-page.is-enter .login-card:before,
+      .login-badge, .login-ring, .login-stream, .login-orbit, .login-bar, .login-shake { animation: none !important; }
+      .login-silk, .login-card, .login-brand, .login-copy { opacity: 1; transform: none; }
+      .login-silk-user, .login-silk-admin, .login-scene, .login-toggle-pill, .login-copy-user, .login-copy-admin, .login-cta-stack span, .login-kicker, .login-submit { transition: none !important; }
+    }
   </style>
 </head>
 <body class="bg-canvas text-ink antialiased">
@@ -103,7 +205,8 @@ const BADGE = {
   'Closed - Sold': 'bg-emerald-50 text-emerald-700 ring-emerald-200',
   'Closed - Not Interested': 'bg-zinc-100 text-zinc-600 ring-zinc-200',
   'Wrong Number': 'bg-orange-50 text-orange-700 ring-orange-200',
-  'Do Not Call': 'bg-rose-50 text-rose-700 ring-rose-200'
+  'Do Not Call': 'bg-rose-50 text-rose-700 ring-rose-200',
+  Unassigned: 'bg-slate-100 text-slate-700 ring-slate-200'
 };
 const ATT_BADGE = {
   Present: 'bg-emerald-50 text-emerald-700',
@@ -112,7 +215,7 @@ const ATT_BADGE = {
   Absent: 'bg-rose-50 text-rose-700',
   Approved: 'bg-blue-50 text-blue-700'
 };
-const DEFAULT_SETTINGS = { shift_start: '09:30:00', shift_end: '18:30:00', working_days: [1,2,3,4,5,6], idle_timeout_min: 15, grace_min: 15, idle_sound: true, allow_caller_add_leads: false, company_name: 'FUTURE SHIELD WORK FLOW', official_number: '8714928028', enforce_calling_hours: true, qup_q1_start_month: 1 };
+const DEFAULT_SETTINGS = { shift_start: '09:30:00', shift_end: '18:30:00', working_days: [1,2,3,4,5,6], idle_timeout_min: 15, grace_min: 15, idle_sound: true, allow_caller_add_leads: false, company_name: 'FUTURE SHIELD WORK FLOW', official_number: '8714928028', enforce_calling_hours: true, qup_q1_start_month: 1, unattended_recycle_days: 3, allowed_break_minutes: 90 };
 const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const DEFAULT_QUP_SLABS = [
   { threshold_percent: 100, incentive_percent: 5, label: '100%' },
@@ -144,6 +247,18 @@ let historyOpen = new Set();
 let historyCache = {};
 let reportPeriod = 'Today';
 let importDraft = { text: '', mode: 'split', one: '', selectedCallers: [] };
+let poolTab = 'unassigned';
+let poolQ = '';
+let poolPlace = '';
+let poolProduct = '';
+let poolDate = '';
+let poolFresh = '';
+let assignedCaller = '';
+let assignedStatus = '';
+let assignedDate = '';
+let poolSelected = new Set();
+let rangeSplits = [{ from: 1, to: 50, user: '' }];
+let bulkState = { fileName: '', headers: [], rows: [], map: { name: '', phone: '', place: '', product: '' }, summary: null, insertedIds: [] };
 let loading = false;
 let searchTimer = null;
 let configured = !URL_.includes('YOUR-PROJECT') && !KEY.includes('YOUR-ANON');
@@ -157,8 +272,15 @@ let qupDraftQuarter = 0;
 let qupDraftOverride = false;
 let qupDraftSlabs = DEFAULT_QUP_SLABS.map((s) => ({ ...s }));
 let qupLoading = false;
+let reportFrom = '';
+let reportTo = '';
+let reportUser = '';
+let reportRows = [];
+let achieverQuery = '';
+let achieverRows = [];
 let loginMode = 'user';
 let loginAttempt = false;
+let loginPageReady = false;
 let userQuery = '';
 let userStatus = '';
 let userRole = '';
@@ -191,6 +313,7 @@ const waNumber = (p) => { const d = tenDigit(p); return d.length === 10 ? '91' +
 const displayName = (u) => (u && (u.full_name || u.username)) || 'User';
 const userName = (id) => displayName(users.find((u) => u.id === id)) || (id === me?.id ? displayName(me) : 'Unassigned');
 const products = () => [...new Set(leads.map((l) => l.product).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+const places = () => [...new Set(leads.map((l) => l.place).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 const callers = () => users.filter((u) => u.active && u.role === 'caller');
 const icons = () => { if (window.lucide) lucide.createIcons(); };
 const initials = (name) => String(name || 'U').split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
@@ -241,12 +364,13 @@ function fail(error, fallback = 'Something went wrong') {
 }
 const ok = (r) => { if (r.error) fail(r.error); return r.data; };
 
-function closeModal() { modalRoot.innerHTML = ''; }
-function openModal(html) {
+function closeModal() { modalRoot.innerHTML = ''; window.__modalWide = false; }
+function openModal(html, wide) {
+  window.__modalWide = !!wide;
   modalRoot.innerHTML = `
     <div class="fixed inset-0 z-[80] flex items-end sm:items-center justify-center">
       <button class="absolute inset-0 bg-slate-900/50" onclick="closeModal()" aria-label="Close"></button>
-      <div class="relative w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] bg-white shadow-2xl ring-1 ring-slate-200">${html}</div>
+      <div class="relative w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] bg-white shadow-2xl ring-1 ring-slate-200 ${window.__modalWide ? 'sm:max-w-3xl' : ''}">${html}</div>
     </div>`;
   icons();
 }
@@ -295,71 +419,166 @@ async function invokeAdmin(body) {
   return data;
 }
 
+function loginSceneHtml() {
+  return `
+    <div class="login-scene login-scene-user" aria-hidden="true">
+      <span class="login-ring" style="width:11rem;height:11rem;left:18%;top:28%"></span>
+      <span class="login-ring" style="width:11rem;height:11rem;left:18%;top:28%;animation-delay:1.4s"></span>
+      <span class="login-ring" style="width:11rem;height:11rem;left:18%;top:28%;animation-delay:2.8s"></span>
+      <span class="login-stream" style="width:78%;left:8%;top:34%"></span>
+      <span class="login-stream" style="width:64%;left:18%;top:48%;animation-delay:1.2s"></span>
+      <span class="login-stream" style="width:70%;left:12%;top:62%;animation-delay:2.1s"></span>
+      <span class="login-badge" style="left:8%;top:12%">Live Queue</span>
+      <span class="login-badge" style="right:8%;top:42%;animation-delay:.8s">Connected</span>
+      <span class="login-badge" style="left:18%;bottom:12%;animation-delay:1.6s">QVP Track</span>
+    </div>
+    <div class="login-scene login-scene-admin" aria-hidden="true">
+      <span class="login-orbit" style="width:13rem;height:13rem;left:16%;top:24%"></span>
+      <span class="login-orbit" style="width:9rem;height:9rem;left:22%;top:30%;animation-duration:12s;animation-direction:reverse"></span>
+      <div class="absolute left-[18%] bottom-[18%] flex items-end gap-1.5 h-16">
+        <span class="login-bar" style="height:42%"></span>
+        <span class="login-bar" style="height:68%;animation-delay:.2s"></span>
+        <span class="login-bar" style="height:54%;animation-delay:.4s"></span>
+        <span class="login-bar" style="height:86%;animation-delay:.6s"></span>
+        <span class="login-bar" style="height:48%;animation-delay:.8s"></span>
+      </div>
+      <span class="login-badge" style="left:8%;top:10%">Team Overview</span>
+      <span class="login-badge" style="right:8%;top:40%;animation-delay:.8s">Live Reports</span>
+      <span class="login-badge" style="left:16%;bottom:10%;animation-delay:1.6s">Lead Pool</span>
+    </div>`;
+}
+function setLoginSubmitState(state) {
+  const btn = $('login-btn');
+  const spin = $('login-spin');
+  const check = $('login-check');
+  const label = $('login-label');
+  if (!btn) return;
+  btn.disabled = state !== 'idle';
+  spin?.classList.toggle('hidden', state !== 'loading');
+  check?.classList.toggle('hidden', state !== 'success');
+  if (label) label.classList.toggle('hidden', state !== 'idle');
+}
+function shakeLoginCard() {
+  const card = $('login-card');
+  if (!card) return;
+  card.classList.remove('login-shake');
+  void card.offsetWidth;
+  card.classList.add('login-shake');
+}
+function showLoginError(message) {
+  const err = $('login-error');
+  if (!err) return;
+  err.textContent = message;
+  err.classList.remove('hidden');
+  shakeLoginCard();
+}
 function loginView(errorText) {
   stopTrackers();
   me = null;
   const remembered = localStorage.getItem(REMEMBER_KEY) || '';
+  const playEntrance = !errorText;
+  loginPageReady = true;
   root.innerHTML = `
-    <div class="min-h-screen bg-brand lg:grid lg:grid-cols-2">
-      <section class="hidden lg:flex flex-col justify-between p-12 text-white relative overflow-hidden">
-        <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,.18),transparent_42%),radial-gradient(circle_at_bottom_right,rgba(255,255,255,.1),transparent_36%)]"></div>
-        <div class="relative">
-          <div class="inline-flex items-center gap-3">
-            <div class="h-12 w-12 rounded-2xl border border-white/30 bg-white/10 flex items-center justify-center text-white shadow-gold">
+    <div class="login-page ${playEntrance ? 'is-enter' : 'is-settled'}" data-role="${loginMode === 'admin' ? 'admin' : 'user'}">
+      <div class="login-silk login-silk-user"></div>
+      <div class="login-silk login-silk-admin"></div>
+      <div class="login-layout">
+        <aside class="login-stage">
+          <div class="login-brand inline-flex items-center gap-3">
+            <div class="h-12 w-12 rounded-2xl text-white flex items-center justify-center shadow-gold" style="background:var(--login-accent)">
               <i data-lucide="phone-call" class="w-6 h-6"></i>
             </div>
             <div>
-              <div class="text-[11px] tracking-[0.28em] text-white/80 font-semibold">TELECALLING CRM</div>
+              <div class="login-kicker">TELECALLING CRM</div>
               <div class="text-3xl font-extrabold leading-none mt-1">Future Shield</div>
             </div>
           </div>
-        </div>
-        <div class="relative max-w-md">
-          <div class="gold-line mb-6"></div>
-          <h1 class="text-5xl font-extrabold leading-tight">Telecaller<br>Dashboard</h1>
-          <p class="mt-4 text-white/80 text-base leading-relaxed">A clean workspace for calling teams, follow-ups, and daily performance.</p>
-        </div>
-        <div class="relative text-xs tracking-[0.22em] text-white/70">SECURE · PRECISE · ACCOUNTABLE</div>
-      </section>
-      <section class="min-h-screen flex items-center justify-center p-4 sm:p-8 bg-canvas">
-      <div class="w-full max-w-md">
-        <div class="text-center mb-5 lg:hidden">
-          <div class="mx-auto mb-3 h-12 w-12 rounded-2xl bg-brand text-white flex items-center justify-center shadow-gold">
-            <i data-lucide="phone-call" class="w-6 h-6"></i>
+          <div class="relative grid grid-cols-[minmax(0,1fr)_16rem] gap-6 items-center min-h-[22rem]">
+            <div class="login-copy relative z-10 max-w-md">
+              <div class="gold-line mb-6"></div>
+              <div class="login-copy-stack">
+                <div class="login-copy-user" aria-hidden="${loginMode === 'admin'}">
+                  <h1 class="text-5xl font-extrabold leading-tight">Ready for<br>today's queue</h1>
+                  <p class="mt-4 text-slate-600 text-base leading-relaxed">A focused calling desk for follow-ups, live conversations, and daily performance.</p>
+                </div>
+                <div class="login-copy-admin" aria-hidden="${loginMode !== 'admin'}">
+                  <h1 class="text-5xl font-extrabold leading-tight">Command<br>center access</h1>
+                  <p class="mt-4 text-slate-600 text-base leading-relaxed">A calm operations view for teams, lead flow, reports, and quarterly pay.</p>
+                </div>
+              </div>
+            </div>
+            <div class="relative h-[18rem] rounded-[1.5rem] border border-white/70 bg-white/40 overflow-hidden">
+              ${loginSceneHtml()}
+            </div>
           </div>
-          <h1 class="text-[2rem] font-extrabold leading-tight tracking-tight">Telecaller Dashboard</h1>
-          <p class="mt-1 text-sm text-slate-500">Premium calling operations for admin and field teams.</p>
-        </div>
-        <form id="login-form" class="rounded-[28px] bg-white p-5 sm:p-7 shadow-card ring-1 ring-slate-200">
-          <div class="mb-5">
-            <div class="text-[11px] tracking-[0.22em] text-brand font-semibold">SIGN IN</div>
-            <div class="text-3xl font-extrabold mt-1">Welcome back</div>
+          <div class="login-copy text-xs tracking-[0.22em] text-slate-500">SECURE · PRECISE · ACCOUNTABLE</div>
+        </aside>
+        <section class="login-form-wrap">
+          <div class="w-full max-w-md">
+            <div class="login-mobile-strip lg:hidden">
+              ${loginSceneHtml()}
+              <div class="relative z-10 h-full px-4 flex items-center gap-3">
+                <div class="h-11 w-11 rounded-2xl text-white flex items-center justify-center" style="background:var(--login-accent)">
+                  <i data-lucide="phone-call" class="w-5 h-5"></i>
+                </div>
+                <div class="login-copy-stack min-h-0 flex-1 rounded-xl bg-white/80 px-2 py-1">
+                  <div class="login-copy-user">
+                    <div class="text-lg font-extrabold leading-tight">Ready for today's queue</div>
+                    <div class="text-xs text-slate-500">Telecaller sign in</div>
+                  </div>
+                  <div class="login-copy-admin">
+                    <div class="text-lg font-extrabold leading-tight">Command center access</div>
+                    <div class="text-xs text-slate-500">Admin sign in</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <form id="login-form" class="login-card">
+              <div class="login-brand mb-5">
+                <div class="login-kicker">SIGN IN</div>
+                <div class="text-3xl font-extrabold mt-1">Welcome back</div>
+              </div>
+              <div class="login-toggle" role="tablist" aria-label="Sign-in role">
+                <span class="login-toggle-pill"></span>
+                <button type="button" data-mode="admin" role="tab" aria-selected="${loginMode === 'admin'}" onclick="setLoginMode('admin')">Admin</button>
+                <button type="button" data-mode="user" role="tab" aria-selected="${loginMode === 'user'}" onclick="setLoginMode('user')">User</button>
+              </div>
+              ${!configured ? `<div class="mb-4 rounded-xl bg-amber-50 text-amber-800 text-sm px-3 py-2 ring-1 ring-amber-200">Sign-in is not configured yet. Contact your administrator.</div>` : ''}
+              <div id="login-error" role="alert" class="${errorText ? '' : 'hidden'} mb-4 rounded-xl bg-rose-50 text-rose-700 text-sm px-3 py-2 ring-1 ring-rose-200">${esc(errorText || '')}</div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Username</label>
+              <input id="login-user" value="${esc(remembered)}" autocomplete="username" class="premium-input w-full rounded-xl px-3 py-3 text-base mb-3" placeholder="Username or email">
+              <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
+              <div class="relative mb-3">
+                <input id="login-pass" type="password" autocomplete="current-password" class="premium-input w-full rounded-xl px-3 py-3 pr-12 text-base" placeholder="Enter password">
+                <button type="button" id="toggle-pass" class="absolute inset-y-0 right-0 px-3 text-slate-500" aria-label="Show password"><i data-lucide="eye" class="w-5 h-5"></i></button>
+              </div>
+              <label class="flex items-center gap-2 text-sm text-slate-600 mb-4 whitespace-nowrap">
+                <input id="remember-user" type="checkbox" class="rounded border-slate-300" ${remembered ? 'checked' : ''}> Remember username
+              </label>
+              <button id="login-btn" class="login-submit" aria-label="${loginMode === 'admin' ? 'Sign in as Admin' : 'Sign in as User'}">
+                <span id="login-label" class="login-cta-stack">
+                  <span class="login-cta-user" aria-hidden="${loginMode === 'admin'}">Sign in as User</span>
+                  <span class="login-cta-admin" aria-hidden="${loginMode !== 'admin'}">Sign in as Admin</span>
+                </span>
+                <svg id="login-spin" class="hidden h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>
+                <svg id="login-check" class="login-check hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 12.5l4.2 4.2L19 7.5"></path></svg>
+              </button>
+            </form>
           </div>
-          <div class="grid grid-cols-2 gap-2 mb-4 p-1 rounded-2xl bg-slate-100">
-            <button type="button" onclick="setLoginMode('admin')" class="rounded-xl py-2 text-sm font-semibold ${loginMode === 'admin' ? 'bg-brand text-white shadow-sm' : 'text-slate-500'}">Admin</button>
-            <button type="button" onclick="setLoginMode('user')" class="rounded-xl py-2 text-sm font-semibold ${loginMode === 'user' ? 'bg-brand text-white shadow-sm' : 'text-slate-500'}">User</button>
-          </div>
-          ${!configured ? `<div class="mb-4 rounded-xl bg-amber-50 text-amber-800 text-sm px-3 py-2 ring-1 ring-amber-200">Sign-in is not configured yet. Contact your administrator.</div>` : ''}
-          <div id="login-error" class="${errorText ? '' : 'hidden'} mb-4 rounded-xl bg-rose-50 text-rose-700 text-sm px-3 py-2 ring-1 ring-rose-200">${esc(errorText || '')}</div>
-          <label class="block text-sm font-medium text-slate-700 mb-1">Username</label>
-          <input id="login-user" value="${esc(remembered)}" autocomplete="username" class="premium-input w-full rounded-xl px-3 py-3 text-base mb-3" placeholder="Username or email">
-          <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
-          <div class="relative mb-3">
-            <input id="login-pass" type="password" autocomplete="current-password" class="premium-input w-full rounded-xl px-3 py-3 pr-12 text-base" placeholder="Enter password">
-            <button type="button" id="toggle-pass" class="absolute inset-y-0 right-0 px-3 text-slate-500" aria-label="Show password"><i data-lucide="eye" class="w-5 h-5"></i></button>
-          </div>
-          <label class="flex items-center gap-2 text-sm text-slate-600 mb-4 whitespace-nowrap">
-            <input id="remember-user" type="checkbox" class="rounded border-slate-300" ${remembered ? 'checked' : ''}> Remember username
-          </label>
-          <button id="login-btn" class="w-full rounded-xl bg-brand hover:bg-blue-600 text-white font-semibold py-3 flex items-center justify-center gap-2 shadow-gold">
-            <span id="login-label">Sign in as ${loginMode === 'admin' ? 'Admin' : 'User'}</span>
-            <svg id="login-spin" class="hidden h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>
-          </button>
-        </form>
+        </section>
       </div>
-      </section>
     </div>`;
   icons();
+  if (playEntrance) {
+    setTimeout(() => {
+      const page = document.querySelector('.login-page');
+      if (page) {
+        page.classList.remove('is-enter');
+        page.classList.add('is-settled');
+      }
+    }, 1100);
+  }
+  if (errorText) shakeLoginCard();
   const pass = $('login-pass');
   $('toggle-pass').onclick = () => {
     const show = pass.type === 'password';
@@ -372,39 +591,32 @@ function loginView(errorText) {
     e.preventDefault();
     const username = $('login-user').value.trim();
     const password = pass.value;
-    const err = $('login-error');
-    err.classList.add('hidden');
+    $('login-error')?.classList.add('hidden');
     if (!username || !password) {
-      err.textContent = 'Enter your username and password.';
-      err.classList.remove('hidden');
+      showLoginError('Enter your username and password.');
       return;
     }
     if (!configured) {
-      err.textContent = 'Sign-in is not configured yet. Contact your administrator.';
-      err.classList.remove('hidden');
+      showLoginError('Sign-in is not configured yet. Contact your administrator.');
       return;
     }
-    $('login-btn').disabled = true;
-    $('login-label').textContent = 'Signing in';
-    $('login-spin').classList.remove('hidden');
+    setLoginSubmitState('loading');
     const { error } = await db.auth.signInWithPassword({ email: authEmail(username), password });
     if (error) {
-      $('login-btn').disabled = false;
-      $('login-label').textContent = 'Sign in as ' + (loginMode === 'admin' ? 'Admin' : 'User');
-      $('login-spin').classList.add('hidden');
+      setLoginSubmitState('idle');
       const raw = error.message || 'Invalid username or password.';
-      err.textContent = /failed to fetch|networkerror|load failed/i.test(raw)
+      showLoginError(/failed to fetch|networkerror|load failed/i.test(raw)
         ? 'Could not reach the sign-in service. Check your internet connection and try again.'
         : /invalid login credentials/i.test(raw)
           ? 'Invalid username or password.'
-          : 'Could not sign in. Check your username and password and try again.';
-      err.classList.remove('hidden');
+          : 'Could not sign in. Check your username and password and try again.');
       return;
     }
     if ($('remember-user').checked) localStorage.setItem(REMEMBER_KEY, username);
     else localStorage.removeItem(REMEMBER_KEY);
+    setLoginSubmitState('success');
     loginAttempt = true;
-    start();
+    setTimeout(() => start(), 420);
   };
 }
 function authEmail(input) {
@@ -412,10 +624,16 @@ function authEmail(input) {
   return value.includes('@') ? value : value + '@crm.local';
 }
 function setLoginMode(mode) {
-  const currentUser = $('login-user')?.value || '';
-  loginMode = mode;
-  loginView();
-  if (currentUser && $('login-user')) $('login-user').value = currentUser;
+  loginMode = mode === 'admin' ? 'admin' : 'user';
+  const page = document.querySelector('.login-page');
+  if (!page) return loginView();
+  page.dataset.role = loginMode;
+  page.querySelectorAll('.login-toggle button').forEach((btn) => {
+    btn.setAttribute('aria-selected', btn.dataset.mode === loginMode ? 'true' : 'false');
+  });
+  page.querySelectorAll('.login-copy-user, .login-cta-user').forEach((el) => el.setAttribute('aria-hidden', loginMode === 'admin' ? 'true' : 'false'));
+  page.querySelectorAll('.login-copy-admin, .login-cta-admin').forEach((el) => el.setAttribute('aria-hidden', loginMode === 'admin' ? 'false' : 'true'));
+  $('login-btn')?.setAttribute('aria-label', loginMode === 'admin' ? 'Sign in as Admin' : 'Sign in as User');
 }
 
 async function start() {
@@ -461,7 +679,8 @@ function navItems() {
       ['users', 'Users', 'users'],
       ['attendance', 'Attendance', 'calendar-check'],
       ['team', 'Team', 'trophy'],
-      ['qup', 'QUP', 'target'],
+      ['reports', 'Reports', 'bar-chart-3'],
+      ['qvp', 'QVP', 'target'],
       ['settings', 'Settings', 'settings']
     ];
   }
@@ -469,7 +688,7 @@ function navItems() {
     ['dashboard', 'My Dashboard', 'layout-dashboard'],
     ['leads', 'My Leads', 'users'],
     ['history', 'My Call History', 'phone-call'],
-    ['qup', 'My Performance', 'target'],
+    ['qvp', 'My QVP', 'target'],
     ['profile', 'My Profile', 'user']
   ];
 }
@@ -480,7 +699,7 @@ function avatarHtml(user, size = 'h-9 w-9') {
 }
 function pageTitle() {
   if (me?.role !== 'admin') return 'Telecaller Dashboard';
-  return ({ leads: 'Admin Leads', users: 'Users', attendance: 'Attendance', team: 'Team', qup: 'QUP', settings: 'Admin Settings' })[view] || 'Admin Panel';
+  return ({ leads: 'Admin Leads', users: 'Users', attendance: 'Attendance', team: 'Team', reports: 'Reports', qvp: 'QVP', qup: 'QVP', settings: 'Admin Settings' })[view] || 'Admin Panel';
 }
 function presenceOnline() {
   return me?.role === 'caller' ? !!presence.online && !onBreak : true;
@@ -496,6 +715,30 @@ function formatDuration(total) {
   const m = Math.floor((s % 3600) / 60);
   const sec = s % 60;
   return [h, m, sec].map((n) => String(n).padStart(2, '0')).join(':');
+}
+function formatHoursMins(total) {
+  const s = Math.max(0, Number(total) || 0);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h && m) return h + 'h ' + m + 'm';
+  if (h) return h + 'h';
+  return m + 'm';
+}
+function allowedBreakMinutes() {
+  const override = Number(me?.allowed_break_minutes);
+  if (override >= 15) return override;
+  return Number(settings.allowed_break_minutes) || 90;
+}
+function breakSecondsNow() {
+  const base = Number(presence.break_seconds || 0);
+  if (!onBreak) return base;
+  return base + Math.max(0, Math.floor((Date.now() - presenceTick) / 1000));
+}
+function remainingBreakSeconds() {
+  return Math.max(0, allowedBreakMinutes() * 60 - breakSecondsNow());
+}
+function excessBreakSeconds() {
+  return Math.max(0, breakSecondsNow() - allowedBreakMinutes() * 60);
 }
 
 function renderShell() {
@@ -552,7 +795,7 @@ function renderShell() {
   renderMain();
 }
 function toggleSidebar() { sidebarOpen = !sidebarOpen; renderShell(); }
-function setView(next) { view = next; renderShell(); }
+function setView(next) { view = next === 'qup' ? 'qvp' : next; renderShell(); }
 
 async function load() {
   if (!me) return;
@@ -571,6 +814,13 @@ async function load() {
       catch (e) { attendance = []; toast('Run migration.sql to enable attendance.', 'warn'); }
       const logs = await db.from('activity_logs').select().order('at', { ascending: false }).limit(200);
       activity = logs.error ? [] : (logs.data || []);
+      const recycled = await db.rpc('recycle_unattended_leads');
+      if (!recycled.error && Number(recycled.data) > 0) {
+        toast(recycled.data + ' unattended lead' + (Number(recycled.data) === 1 ? '' : 's') + ' returned to the pool', 'warn');
+        leads = await fetchAll('leads', 'id');
+      } else if (recycled.error && !/recycle_unattended_leads|schema cache|does not exist/i.test(recycled.error.message)) {
+        toast(recycled.error.message, 'error');
+      }
     } else {
       const mine = await db.from('attendance').select().eq('user_id', me.id).order('work_date', { ascending: false }).limit(40);
       attendance = mine.error ? [] : (mine.data || []);
@@ -578,6 +828,7 @@ async function load() {
       if (meRow) me = { ...me, ...meRow };
       await refreshQueue();
       await heartbeat(true);
+      onBreak = !!presence.on_break;
     }
     historyCache = {};
   } catch (e) {
@@ -600,7 +851,8 @@ function renderMain(skel) {
   if (view === 'attendance') return renderAttendance(main);
   if (view === 'settings' && me.role === 'admin') return renderSettings(main);
   if (view === 'team' && me.role === 'admin') return renderTeam(main);
-  if (view === 'qup') return renderQup(main);
+  if (view === 'reports' && me.role === 'admin') return renderReports(main);
+  if (view === 'qvp' || view === 'qup') return renderQup(main);
   if (view === 'dashboard' && me.role !== 'admin') return renderCallerDashboard(main);
   if (view === 'history' && me.role !== 'admin') return renderCallHistory(main);
   if (view === 'profile' && me.role !== 'admin') return renderProfile(main);
@@ -608,6 +860,7 @@ function renderMain(skel) {
 }
 
 function renderLeads(main) {
+  if (me.role === 'admin') return renderAdminLeads(main);
   main.innerHTML = `
     <div id="kpis" class="grid grid-cols-2 lg:grid-cols-6 gap-2 sm:gap-3 mb-4"></div>
     <div class="mb-4">
@@ -881,24 +1134,26 @@ async function quickStatus(id, kind) {
 
 function openAddLead() {
   const assignField = me.role === 'admin'
-    ? `<select id="add-assign" class="field">${users.filter((u) => u.active).map((u) => `<option value="${esc(u.id)}">${esc(displayName(u))}</option>`).join('')}</select>`
+    ? `<label class="text-sm">Assign now (optional)<select id="add-assign" class="field mt-1"><option value="">Unassigned Pool</option>${callers().map((u) => `<option value="${esc(u.id)}">${esc(displayName(u))}</option>`).join('')}</select></label>`
     : `<input type="hidden" id="add-assign" value="${esc(me.id)}"><p class="text-sm text-slate-500">This lead will be assigned to you.</p>`;
   openModal(`<div class="p-5"><div class="flex items-center justify-between mb-4"><h2 class="text-2xl font-extrabold">${me.role === 'caller' ? 'Add Lead (Reference Lead)' : 'Add lead'}</h2><button onclick="closeModal()" class="text-slate-500">Close</button></div>
     <div class="grid gap-3">
       <input id="add-name" placeholder="Customer Name" class="field">
       <input id="add-phone" placeholder="Phone Number" inputmode="numeric" class="field">
-      ${me.role === 'admin' ? `<input id="add-place" placeholder="Place" class="field">` : ''}
-      <input id="add-product" placeholder="Product/Service" class="field">
+      ${me.role === 'admin' ? `<input id="add-place" placeholder="Place (optional)" class="field">` : ''}
+      <input id="add-product" placeholder="Product/Service (optional)" class="field">
       ${assignField}
       <button id="add-save" onclick="saveNewLead()" class="btn-primary">Save lead</button>
     </div></div>`);
 }
 async function saveNewLead() {
+  const name = $('add-name').value.trim();
   const phone = tenDigit($('add-phone').value);
+  if (!name) return toast('Name is required', 'error');
   if (!/^\d{10}$/.test(phone)) return toast('Enter a valid 10-digit phone number', 'error');
   if (leads.some((l) => tenDigit(l.phone) === phone)) return toast('This phone number already exists', 'error');
   if (me.role === 'caller') {
-    const res = await db.rpc('add_reference_lead', { p_name: $('add-name').value.trim(), p_phone: phone, p_product: $('add-product').value.trim() });
+    const res = await db.rpc('add_reference_lead', { p_name: name, p_phone: phone, p_product: $('add-product').value.trim() });
     if (res.error) {
       if (/duplicate|unique/i.test(res.error.message)) return toast('This phone number already exists', 'error');
       return toast(res.error.message, 'error');
@@ -906,13 +1161,14 @@ async function saveNewLead() {
     closeModal(); toast('Reference lead locked to you', 'success'); load();
     return;
   }
-  const row = { name: $('add-name').value.trim(), phone, place: $('add-place')?.value.trim() || '', product: $('add-product').value.trim(), assigned_to: $('add-assign').value || me.id, status: 'New' };
+  const assignTo = $('add-assign').value || null;
+  const row = { name, phone, place: $('add-place')?.value.trim() || null, product: $('add-product').value.trim() || null, assigned_to: assignTo, status: assignTo ? 'New' : 'Unassigned' };
   const res = await db.from('leads').insert(row).select();
   if (res.error) {
     if (/duplicate|unique/i.test(res.error.message)) return toast('This phone number already exists', 'error');
     return toast(res.error.message, 'error');
   }
-  closeModal(); toast('Lead added', 'success'); load();
+  closeModal(); toast(assignTo ? 'Lead added and assigned' : 'Lead added to the unassigned pool', 'success'); load();
 }
 function openEditLead(id) {
   const l = leads.find((x) => x.id === id);
@@ -932,7 +1188,7 @@ async function saveEditLead(id) {
   const phone = tenDigit($('ed-phone').value);
   if (!/^\d{10}$/.test(phone)) return toast('Enter a valid 10-digit phone number', 'error');
   if (leads.some((l) => l.id !== id && tenDigit(l.phone) === phone)) return toast('This phone number already exists', 'error');
-  ok(await db.from('leads').update({ name: $('ed-name').value.trim(), phone, place: $('ed-place').value.trim(), product: $('ed-product').value.trim(), remarks: $('ed-remarks').value.trim() }).eq('id', id));
+  ok(await db.from('leads').update({ name: $('ed-name').value.trim(), phone, place: $('ed-place').value.trim() || null, product: $('ed-product').value.trim() || null, remarks: $('ed-remarks').value.trim() }).eq('id', id));
   closeModal(); toast('Lead updated', 'success'); load();
 }
 function confirmDeleteLead(id) {
@@ -1045,6 +1301,456 @@ function downloadCsv(name, lines) {
   URL.revokeObjectURL(a.href);
 }
 
+function fmtWhen(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' });
+}
+function leadDay(iso) {
+  return iso ? istParts(new Date(iso)).date : '';
+}
+function assignedStatusMatch(l, name) {
+  if (!name) return true;
+  if (name === 'Not Attended') return !l.last_called && (l.status === 'New' || l.status === 'Unassigned');
+  if (name === 'Follow-up') return l.status === 'Follow Up' || !!l.follow_up;
+  if (name === 'Connected') return l.status === 'Connected' || l.status === 'Interested';
+  if (name === 'Converted') return l.status === 'Closed - Sold';
+  return l.status === name;
+}
+function filteredUnassigned() {
+  const needle = poolQ.trim().toLowerCase();
+  return leads.filter((l) => {
+    if (l.assigned_to) return false;
+    if (poolPlace && (l.place || '') !== poolPlace) return false;
+    if (poolProduct && (l.product || '') !== poolProduct) return false;
+    if (poolDate && leadDay(l.created_at) !== poolDate) return false;
+    if (poolFresh === 'Fresh' && l.is_reclaimed) return false;
+    if (poolFresh === 'Reclaimed' && !l.is_reclaimed) return false;
+    if (!needle) return true;
+    return [l.name, l.phone].join(' ').toLowerCase().includes(needle);
+  }).sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')) || Number(a.id) - Number(b.id));
+}
+function filteredAssigned() {
+  const needle = poolQ.trim().toLowerCase();
+  return leads.filter((l) => {
+    if (!l.assigned_to) return false;
+    if (assignedCaller && l.assigned_to !== assignedCaller) return false;
+    if (!assignedStatusMatch(l, assignedStatus)) return false;
+    if (assignedDate && leadDay(l.assigned_at || l.created_at) !== assignedDate) return false;
+    if (!needle) return true;
+    return [l.name, l.phone, l.place, l.product, userName(l.assigned_to)].join(' ').toLowerCase().includes(needle);
+  }).sort((a, b) => String(b.assigned_at || b.created_at || '').localeCompare(String(a.assigned_at || a.created_at || '')));
+}
+function renderAdminLeads(main) {
+  const total = leads.length;
+  const unassigned = leads.filter((l) => !l.assigned_to).length;
+  const assigned = leads.filter((l) => l.assigned_to).length;
+  const followups = leads.filter((l) => l.assigned_to && !closed(l) && (l.status === 'Follow Up' || l.follow_up)).length;
+  const reclaimed = leads.filter((l) => !l.assigned_to && l.is_reclaimed).length;
+  const kpis = [
+    ['Total Leads', total],
+    ['Unassigned Pool', unassigned],
+    ['Assigned Leads', assigned],
+    ['Follow-ups', followups],
+    ['Unattended / Reclaimed', reclaimed]
+  ];
+  main.innerHTML = `
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-3 mb-4">
+      ${kpis.map(([label, value]) => `<div class="rounded-2xl bg-white p-3 sm:p-4 shadow-card ring-1 ring-slate-200"><div class="h-0.5 w-8 rounded-full bg-brand mb-3"></div><div class="text-slate-500 text-xs font-medium tracking-wide uppercase">${label}</div><div class="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight">${value}</div></div>`).join('')}
+    </div>
+    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <div class="page-kicker">OPERATIONS</div>
+        <h2 class="page-title">Lead pool</h2>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="openAddLead()" class="btn-primary text-sm"><i data-lucide="plus" class="w-4 h-4"></i> Add Lead</button>
+        <button onclick="startBulkUpload()" class="btn-ghost text-sm"><i data-lucide="upload" class="w-4 h-4"></i> Bulk Upload</button>
+        <button onclick="exportAdminCsv()" class="btn-ghost text-sm"><i data-lucide="download" class="w-4 h-4"></i> Export CSV</button>
+      </div>
+    </div>
+    <div class="panel p-3 sm:p-4 mb-3">
+      <div class="flex gap-2 overflow-x-auto pb-2">
+        <button onclick="setPoolTab('unassigned')" class="tab-chip ${poolTab === 'unassigned' ? 'tab-chip-on' : 'tab-chip-off'}">Unassigned Data (${unassigned})</button>
+        <button onclick="setPoolTab('assigned')" class="tab-chip ${poolTab === 'assigned' ? 'tab-chip-on' : 'tab-chip-off'}">Assigned Data (${assigned})</button>
+      </div>
+      <div id="pool-filters" class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-5"></div>
+    </div>
+    ${poolTab === 'unassigned' ? `<div id="assign-panel" class="panel p-3 sm:p-4 mb-3"></div>` : ''}
+    <div id="pool-bulk" class="hidden sticky top-[61px] z-30 mb-3 rounded-2xl bg-brand text-white p-3 shadow-lg"></div>
+    <div id="pool-meta" class="text-sm text-slate-500 mb-2"></div>
+    <div id="pool-list"></div>`;
+  icons();
+  renderPoolFilters();
+  if (poolTab === 'unassigned') renderAssignPanel();
+  renderPoolList();
+}
+function setPoolTab(next) {
+  poolTab = next;
+  poolSelected.clear();
+  renderAdminLeads($('main'));
+}
+function renderPoolFilters() {
+  const box = $('pool-filters');
+  if (!box) return;
+  if (poolTab === 'unassigned') {
+    box.innerHTML = `
+      <label class="relative sm:col-span-2 lg:col-span-1"><i data-lucide="search" class="w-4 h-4 absolute left-3 top-3.5 text-slate-400"></i><input id="pool-search" class="field pl-9" placeholder="Search name or phone" value="${esc(poolQ)}"></label>
+      <select id="pool-place" class="field"><option value="">All places</option>${places().map((p) => `<option ${p === poolPlace ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
+      <select id="pool-product" class="field"><option value="">All products</option>${products().map((p) => `<option ${p === poolProduct ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
+      <input id="pool-date" type="date" class="field" value="${esc(poolDate)}">
+      <select id="pool-fresh" class="field"><option value="">Fresh + Reclaimed</option><option ${poolFresh === 'Fresh' ? 'selected' : ''}>Fresh</option><option ${poolFresh === 'Reclaimed' ? 'selected' : ''}>Reclaimed</option></select>`;
+    $('pool-search').oninput = () => { poolQ = $('pool-search').value; renderPoolList(); renderAssignPanel(); };
+    $('pool-place').onchange = () => { poolPlace = $('pool-place').value; renderPoolList(); renderAssignPanel(); };
+    $('pool-product').onchange = () => { poolProduct = $('pool-product').value; renderPoolList(); renderAssignPanel(); };
+    $('pool-date').onchange = () => { poolDate = $('pool-date').value; renderPoolList(); renderAssignPanel(); };
+    $('pool-fresh').onchange = () => { poolFresh = $('pool-fresh').value; renderPoolList(); renderAssignPanel(); };
+  } else {
+    box.innerHTML = `
+      <label class="relative sm:col-span-2 lg:col-span-1"><i data-lucide="search" class="w-4 h-4 absolute left-3 top-3.5 text-slate-400"></i><input id="pool-search" class="field pl-9" placeholder="Search name, phone, telecaller" value="${esc(poolQ)}"></label>
+      <select id="assigned-caller" class="field"><option value="">All telecallers</option>${callers().map((u) => `<option value="${esc(u.id)}" ${assignedCaller === u.id ? 'selected' : ''}>${esc(displayName(u))}</option>`).join('')}</select>
+      <select id="assigned-status" class="field"><option value="">All statuses</option>${['Not Attended','Follow-up','Connected','Converted'].map((s) => `<option ${assignedStatus === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
+      <input id="assigned-date" type="date" class="field" value="${esc(assignedDate)}">`;
+    $('pool-search').oninput = () => { poolQ = $('pool-search').value; renderPoolList(); };
+    $('assigned-caller').onchange = () => { assignedCaller = $('assigned-caller').value; renderPoolList(); };
+    $('assigned-status').onchange = () => { assignedStatus = $('assigned-status').value; renderPoolList(); };
+    $('assigned-date').onchange = () => { assignedDate = $('assigned-date').value; renderPoolList(); };
+  }
+  icons();
+}
+function renderAssignPanel() {
+  const box = $('assign-panel');
+  if (!box) return;
+  const rows = filteredUnassigned();
+  const callerOpts = `<option value="">Select telecaller</option>` + callers().map((u) => `<option value="${esc(u.id)}">${esc(displayName(u))}</option>`).join('');
+  box.innerHTML = `
+    <div class="font-semibold mb-2">Assign from the current filtered list</div>
+    <p class="text-xs text-slate-500 mb-3">Serial numbers match the list below. Example: From #1 To #50 to Telecaller A, then From #51 To #100 to Telecaller B.</p>
+    <div class="space-y-2">${rangeSplits.map((split, i) => `
+      <div class="grid gap-2 sm:grid-cols-4">
+        <input type="number" min="1" class="field" value="${esc(split.from)}" onchange="updateRangeSplit(${i}, 'from', this.value)" placeholder="From #">
+        <input type="number" min="1" class="field" value="${esc(split.to)}" onchange="updateRangeSplit(${i}, 'to', this.value)" placeholder="To #">
+        <select class="field" onchange="updateRangeSplit(${i}, 'user', this.value)">${callerOpts.replace(`value="${esc(split.user)}"`, `value="${esc(split.user)}" selected`)}</select>
+        <button onclick="removeRangeSplit(${i})" class="btn-ghost text-sm">Remove</button>
+      </div>`).join('')}</div>
+    <div class="mt-2 flex flex-wrap gap-2">
+      <button onclick="addRangeSplit()" class="btn-ghost text-sm">Add range split</button>
+      <button onclick="previewRangeAssign()" class="btn-ghost text-sm">Preview ranges</button>
+      <button onclick="confirmRangeAssign()" class="btn-primary text-sm">Assign ranges</button>
+    </div>
+    <div id="range-preview" class="mt-2 text-sm text-slate-600"></div>
+    <div class="mt-4 border-t border-slate-200 pt-3">
+      <div class="font-semibold mb-2">Auto-distribute equally</div>
+      <div class="flex flex-wrap gap-2 mb-2">${callers().map((u) => `<label class="inline-flex items-center gap-1.5 rounded-full bg-[#eef2f7] px-3 py-1.5 text-sm"><input type="checkbox" class="dist-caller" value="${esc(u.id)}" checked> ${esc(displayName(u))}</label>`).join('') || '<p class="text-sm text-slate-500">Add active telecallers first.</p>'}</div>
+      <button onclick="autoDistributeLeads()" class="btn-primary text-sm">Distribute ${poolSelected.size ? 'selected' : 'filtered'} leads</button>
+      <p class="text-xs text-slate-500 mt-2">${rows.length} lead${rows.length === 1 ? '' : 's'} in the current filtered pool.</p>
+    </div>`;
+  previewRangeAssign(true);
+}
+function updateRangeSplit(i, key, value) {
+  rangeSplits[i][key] = key === 'user' ? value : Number(value) || 1;
+  previewRangeAssign(true);
+}
+function addRangeSplit() {
+  const last = rangeSplits[rangeSplits.length - 1];
+  const start = (Number(last?.to) || 0) + 1;
+  rangeSplits.push({ from: start, to: start + 49, user: '' });
+  renderAssignPanel();
+}
+function removeRangeSplit(i) {
+  if (rangeSplits.length === 1) rangeSplits = [{ from: 1, to: 50, user: '' }];
+  else rangeSplits.splice(i, 1);
+  renderAssignPanel();
+}
+function rangePlan() {
+  const rows = filteredUnassigned();
+  const used = new Set();
+  const plan = [];
+  for (const split of rangeSplits) {
+    const from = Number(split.from);
+    const to = Number(split.to);
+    if (!split.user) return { error: 'Choose a telecaller for every range.' };
+    if (!from || !to || from < 1 || to < from) return { error: 'Each range needs a valid From and To serial number.' };
+    if (to > rows.length) return { error: 'Range #' + from + '–#' + to + ' is outside the current list of ' + rows.length + ' leads.' };
+    const ids = [];
+    for (let n = from; n <= to; n++) {
+      if (used.has(n)) return { error: 'Ranges overlap at #' + n + '.' };
+      used.add(n);
+      ids.push(rows[n - 1].id);
+    }
+    plan.push({ from, to, user: split.user, ids, count: ids.length });
+  }
+  return { plan, total: used.size, available: rows.length };
+}
+function previewRangeAssign(silent) {
+  const box = $('range-preview');
+  if (!box) return rangePlan();
+  const result = rangePlan();
+  if (result.error) {
+    box.innerHTML = `<span class="text-rose-600">${esc(result.error)}</span>`;
+    return result;
+  }
+  box.innerHTML = result.plan.map((p) => `#${p.from}–#${p.to} → ${esc(userName(p.user))} · ${p.count} lead${p.count === 1 ? '' : 's'}`).join('<br>') +
+    `<div class="mt-1 font-medium">${result.total} of ${result.available} filtered leads will be assigned.</div>`;
+  return result;
+}
+async function confirmRangeAssign() {
+  const result = previewRangeAssign();
+  if (result.error) return toast(result.error, 'error');
+  if (!result.total) return toast('No leads in those ranges', 'error');
+  for (const part of result.plan) ok(await db.rpc('assign_leads', { p_ids: part.ids, p_user: part.user }));
+  toast('Assigned ' + result.total + ' leads', 'success');
+  poolSelected.clear();
+  load();
+}
+function renderPoolList() {
+  const list = $('pool-list');
+  const meta = $('pool-meta');
+  if (!list) return;
+  const rows = poolTab === 'unassigned' ? filteredUnassigned() : filteredAssigned();
+  meta.textContent = rows.length + ' lead' + (rows.length === 1 ? '' : 's');
+  if (!rows.length) {
+    list.innerHTML = `<div class="panel p-8 text-center text-slate-500">No leads match this view.</div>`;
+    renderPoolBulk();
+    return;
+  }
+  if (poolTab === 'unassigned') {
+    list.innerHTML = `<div class="panel table-wrap"><table class="data-table"><thead><tr><th></th><th>#</th><th>Name</th><th>Phone</th><th>Place</th><th>Product</th><th>Uploaded</th><th>Status</th></tr></thead><tbody>
+      ${rows.map((l, i) => `<tr>
+        <td><input type="checkbox" class="h-4 w-4" ${poolSelected.has(l.id) ? 'checked' : ''} onchange="togglePoolSelect(${l.id}, this.checked)"></td>
+        <td class="font-semibold text-brand">#${i + 1}</td>
+        <td>${esc(l.name || '—')}</td>
+        <td>${esc(l.phone)}</td>
+        <td>${esc(l.place || '—')}</td>
+        <td>${esc(l.product || '—')}</td>
+        <td>${esc(fmtWhen(l.created_at))}</td>
+        <td><span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${l.is_reclaimed ? 'bg-amber-50 text-amber-800 ring-amber-200' : BADGE.New}">${l.is_reclaimed ? 'Reclaimed' : 'Fresh'}</span></td>
+      </tr>`).join('')}
+    </tbody></table></div>`;
+  } else {
+    list.innerHTML = `<div class="panel table-wrap"><table class="data-table"><thead><tr><th></th><th>Name</th><th>Phone</th><th>Telecaller</th><th>Assigned</th><th>Last call</th><th>Follow-up</th><th></th></tr></thead><tbody>
+      ${rows.map((l) => `<tr>
+        <td><input type="checkbox" class="h-4 w-4" ${poolSelected.has(l.id) ? 'checked' : ''} onchange="togglePoolSelect(${l.id}, this.checked)"></td>
+        <td><div class="font-semibold">${esc(l.name || '—')}</div><div class="text-xs text-slate-500">${esc(l.place || '—')} · ${esc(l.product || '—')}</div></td>
+        <td>${esc(l.phone)}</td>
+        <td>${esc(userName(l.assigned_to))}</td>
+        <td>${esc(fmtWhen(l.assigned_at))}</td>
+        <td><span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${BADGE[l.status] || BADGE.New}">${esc(l.status)}</span></td>
+        <td>${esc(l.follow_up || '—')}</td>
+        <td class="whitespace-nowrap">
+          <button onclick="reclaimPoolLeads([${l.id}])" class="btn-ghost text-xs">Reclaim</button>
+          <button onclick="openReassignLead(${l.id})" class="btn-ghost text-xs">Reassign</button>
+        </td>
+      </tr>`).join('')}
+    </tbody></table></div>`;
+  }
+  renderPoolBulk();
+}
+function togglePoolSelect(id, on) {
+  if (on) poolSelected.add(id); else poolSelected.delete(id);
+  renderPoolBulk();
+  if (poolTab === 'unassigned') renderAssignPanel();
+}
+function renderPoolBulk() {
+  const bar = $('pool-bulk');
+  if (!bar) return;
+  if (!poolSelected.size) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
+  bar.classList.remove('hidden');
+  if (poolTab === 'unassigned') {
+    bar.innerHTML = `<div class="flex flex-col sm:flex-row gap-2 sm:items-center"><div class="font-medium flex-1">${poolSelected.size} selected</div><select id="pool-assign-user" class="rounded-xl px-3 py-2 text-sm text-ink">${callers().map((u) => `<option value="${esc(u.id)}">${esc(displayName(u))}</option>`).join('')}</select><button onclick="assignSelectedPool()" class="rounded-xl bg-white text-brand px-3 py-2 text-sm font-semibold">Assign Selected</button><button onclick="poolSelected.clear(); renderPoolList(); renderAssignPanel();" class="rounded-xl border border-white/20 px-3 py-2 text-sm">Clear</button></div>`;
+  } else {
+    bar.innerHTML = `<div class="flex flex-col sm:flex-row gap-2 sm:items-center"><div class="font-medium flex-1">${poolSelected.size} selected</div><select id="pool-reassign-user" class="rounded-xl px-3 py-2 text-sm text-ink">${callers().map((u) => `<option value="${esc(u.id)}">${esc(displayName(u))}</option>`).join('')}</select><button onclick="reassignSelectedPool()" class="rounded-xl bg-white text-brand px-3 py-2 text-sm font-semibold">Reassign</button><button onclick="reclaimPoolLeads([...poolSelected])" class="rounded-xl border border-white/20 px-3 py-2 text-sm">Reclaim</button><button onclick="poolSelected.clear(); renderPoolList();" class="rounded-xl border border-white/20 px-3 py-2 text-sm">Clear</button></div>`;
+  }
+}
+async function assignSelectedPool() {
+  const user = $('pool-assign-user')?.value;
+  if (!user || !poolSelected.size) return toast('Select leads and a telecaller', 'error');
+  ok(await db.rpc('assign_leads', { p_ids: [...poolSelected], p_user: user }));
+  toast('Assigned ' + poolSelected.size + ' leads', 'success');
+  poolSelected.clear();
+  load();
+}
+async function reassignSelectedPool() {
+  const user = $('pool-reassign-user')?.value;
+  if (!user || !poolSelected.size) return toast('Select leads and a telecaller', 'error');
+  ok(await db.rpc('assign_leads', { p_ids: [...poolSelected], p_user: user }));
+  toast('Reassigned ' + poolSelected.size + ' leads', 'success');
+  poolSelected.clear();
+  load();
+}
+function openReassignLead(id) {
+  openModal(`<div class="p-5"><div class="flex items-center justify-between mb-4"><h2 class="text-2xl font-extrabold">Reassign lead</h2><button onclick="closeModal()" class="text-slate-500">Close</button></div>
+    <select id="reassign-one" class="field mb-3">${callers().map((u) => `<option value="${esc(u.id)}">${esc(displayName(u))}</option>`).join('')}</select>
+    <button onclick="reassignOnePool(${id})" class="btn-primary w-full">Reassign</button></div>`);
+}
+async function reassignOnePool(id) {
+  const user = $('reassign-one')?.value;
+  if (!user) return toast('Choose a telecaller', 'error');
+  ok(await db.rpc('assign_leads', { p_ids: [id], p_user: user }));
+  closeModal(); toast('Lead reassigned', 'success'); load();
+}
+async function reclaimPoolLeads(ids) {
+  if (!ids.length) return;
+  const n = ok(await db.rpc('reclaim_leads', { p_ids: ids }));
+  toast((n || 0) + ' lead' + (Number(n) === 1 ? '' : 's') + ' returned to the pool', 'success');
+  poolSelected.clear();
+  load();
+}
+async function autoDistributeLeads() {
+  const callerIds = [...document.querySelectorAll('.dist-caller:checked')].map((x) => x.value);
+  if (!callerIds.length) return toast('Select at least one telecaller', 'error');
+  const source = poolSelected.size ? filteredUnassigned().filter((l) => poolSelected.has(l.id)) : filteredUnassigned();
+  if (!source.length) return toast('No unassigned leads to distribute', 'error');
+  const buckets = callerIds.map(() => []);
+  source.forEach((l, i) => buckets[i % callerIds.length].push(l.id));
+  for (let i = 0; i < callerIds.length; i++) {
+    if (buckets[i].length) ok(await db.rpc('assign_leads', { p_ids: buckets[i], p_user: callerIds[i] }));
+  }
+  toast('Distributed ' + source.length + ' leads', 'success');
+  poolSelected.clear();
+  load();
+}
+function exportAdminCsv() {
+  const rows = poolTab === 'unassigned' ? filteredUnassigned() : filteredAssigned();
+  const header = ['Name','Phone','Place','Product','Status','Follow up','Assigned caller','Assigned at','Uploaded'];
+  const lines = [header.join(',')].concat(rows.map((l) => [l.name, l.phone, l.place, l.product, l.status, l.follow_up, l.assigned_to ? userName(l.assigned_to) : 'Unassigned', l.assigned_at, l.created_at].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')));
+  downloadCsv('future-shield-leads-' + todayStr() + '.csv', lines);
+  db.rpc('record_export', { p_kind: 'leads', p_detail: rows.length + ' rows' });
+  toast('Exported ' + rows.length + ' leads', 'success');
+}
+function downloadSampleTemplate() {
+  if (window.XLSX) {
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([['Name', 'Phone Number', 'Place', 'Product'], ['Anita Sharma', '9876543210', 'Kochi', 'Health Plan']]);
+    XLSX.utils.book_append_sheet(wb, ws, 'Leads');
+    XLSX.writeFile(wb, 'lead-upload-template.xlsx');
+  } else {
+    downloadCsv('lead-upload-template.csv', ['Name,Phone Number,Place,Product', 'Anita Sharma,9876543210,Kochi,Health Plan']);
+  }
+}
+function guessColumnMap(headers) {
+  const norm = (h) => String(h || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const find = (aliases) => {
+    const i = headers.findIndex((h) => aliases.includes(norm(h)));
+    return i >= 0 ? String(i) : '';
+  };
+  return {
+    name: find(['name', 'customer name', 'customer', 'lead name', 'full name']),
+    phone: find(['phone', 'phone number', 'mobile', 'mobile number', 'contact', 'contact number', 'cell', 'telephone']),
+    place: find(['place', 'city', 'location', 'area', 'town']),
+    product: find(['product', 'product name', 'service', 'product service', 'plan'])
+  };
+}
+function mappedBulkRows() {
+  const map = bulkState.map;
+  const existing = new Set(leads.map((l) => tenDigit(l.phone)));
+  const seen = new Set();
+  return bulkState.rows.map((cols, i) => {
+    const name = String(cols[Number(map.name)] ?? '').trim();
+    const phone = tenDigit(cols[Number(map.phone)] ?? '');
+    const place = map.place === '' ? '' : String(cols[Number(map.place)] ?? '').trim();
+    const product = map.product === '' ? '' : String(cols[Number(map.product)] ?? '').trim();
+    let issue = '';
+    if (!name) issue = 'Name required';
+    else if (!/^\d{10}$/.test(phone)) issue = 'Invalid phone';
+    else if (existing.has(phone) || seen.has(phone)) issue = 'Duplicate';
+    if (!issue) seen.add(phone);
+    return { i: i + 1, name, phone, place, product, issue };
+  });
+}
+function startBulkUpload() {
+  bulkState = { fileName: '', headers: [], rows: [], map: { name: '', phone: '', place: '', product: '' }, summary: null, insertedIds: [] };
+  openBulkUpload();
+}
+function openBulkUpload() {
+  openModal(`<div class="p-5"><div class="flex items-center justify-between mb-4"><h2 class="text-2xl font-extrabold">Bulk Upload</h2><button onclick="closeModal()" class="text-slate-500">Close</button></div>
+    <p class="text-sm text-slate-500 mb-3">Upload .xlsx, .xls, or .csv. Name and Phone Number are required. Place and Product can be blank. New leads go to the Unassigned Pool unless you assign them after import.</p>
+    <div class="flex flex-wrap gap-2 mb-3">
+      <button onclick="downloadSampleTemplate()" class="btn-ghost text-sm">Download Sample Template</button>
+    </div>
+    <input id="bulk-file" type="file" accept=".xlsx,.xls,.csv" class="field" onchange="readBulkFile(this.files[0])">
+    <div id="bulk-map" class="mt-3"></div>
+    <div id="bulk-preview" class="mt-3"></div>
+    <div id="bulk-summary" class="mt-3"></div>
+  </div>`, true);
+  if (bulkState.headers.length) renderBulkMap();
+  if (bulkState.summary) renderBulkSummary();
+}
+function renderBulkSummary() {
+  const box = $('bulk-summary');
+  const summary = bulkState.summary;
+  if (!box || !summary) return;
+  box.innerHTML = `<div class="rounded-xl bg-slate-50 p-3 text-sm">
+    <div class="font-semibold mb-1">Import summary</div>
+    <div>Inserted: ${summary.inserted || 0}</div>
+    <div>Duplicates skipped: ${summary.duplicates || 0}</div>
+    <div>Invalid rows: ${summary.invalid || 0}</div>
+    ${bulkState.insertedIds.length ? `<label class="block mt-3 text-sm">Assign imported leads now (optional)<select id="bulk-assign-after" class="field mt-1"><option value="">Keep in Unassigned Pool</option>${callers().map((u) => `<option value="${esc(u.id)}">${esc(displayName(u))}</option>`).join('')}</select></label>
+    <button onclick="assignImportedLeads()" class="btn-primary text-sm mt-2">Assign imported leads</button>` : ''}
+  </div>`;
+}
+async function readBulkFile(file) {
+  if (!file) return;
+  if (!window.XLSX) return toast('Spreadsheet library failed to load. Refresh and try again.', 'error');
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf, { type: 'array' });
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const aoa = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: false });
+  if (!aoa.length) return toast('The file is empty', 'error');
+  const headers = (aoa[0] || []).map((h) => String(h || '').trim());
+  bulkState = { fileName: file.name, headers, rows: aoa.slice(1).filter((r) => r.some((c) => String(c || '').trim())), map: guessColumnMap(headers), summary: null, insertedIds: [] };
+  renderBulkMap();
+}
+function renderBulkMap() {
+  const box = $('bulk-map');
+  if (!box) return;
+  const opts = (selected) => `<option value="">Not mapped</option>` + bulkState.headers.map((h, i) => `<option value="${i}" ${String(selected) === String(i) ? 'selected' : ''}>${esc(h || 'Column ' + (i + 1))}</option>`).join('');
+  box.innerHTML = `
+    <div class="text-sm font-semibold mb-2">Column mapping · ${esc(bulkState.fileName)}</div>
+    <div class="grid gap-2 sm:grid-cols-2">
+      <label class="text-sm">Name *<select id="map-name" class="field mt-1">${opts(bulkState.map.name)}</select></label>
+      <label class="text-sm">Phone Number *<select id="map-phone" class="field mt-1">${opts(bulkState.map.phone)}</select></label>
+      <label class="text-sm">Place<select id="map-place" class="field mt-1">${opts(bulkState.map.place)}</select></label>
+      <label class="text-sm">Product<select id="map-product" class="field mt-1">${opts(bulkState.map.product)}</select></label>
+    </div>
+    <button onclick="previewBulkMap()" class="btn-ghost text-sm mt-3">Preview mapped rows</button>`;
+  ['name', 'phone', 'place', 'product'].forEach((k) => { $('map-' + k).onchange = () => { bulkState.map[k] = $('map-' + k).value; }; });
+  previewBulkMap();
+}
+function previewBulkMap() {
+  bulkState.map = { name: $('map-name')?.value || '', phone: $('map-phone')?.value || '', place: $('map-place')?.value || '', product: $('map-product')?.value || '' };
+  const box = $('bulk-preview');
+  if (!box) return [];
+  if (bulkState.map.name === '' || bulkState.map.phone === '') {
+    box.innerHTML = `<p class="text-sm text-rose-600">Map both Name and Phone Number before importing.</p>`;
+    return [];
+  }
+  const rows = mappedBulkRows();
+  box.innerHTML = `<p class="text-sm text-slate-600">${rows.filter((r) => !r.issue).length} ready · ${rows.filter((r) => r.issue === 'Duplicate').length} duplicate · ${rows.filter((r) => r.issue && r.issue !== 'Duplicate').length} invalid</p>
+    <div class="mt-2 max-h-56 overflow-auto rounded-xl ring-1 ring-slate-200"><table class="w-full text-xs"><thead class="bg-slate-50 text-left"><tr><th class="p-2">#</th><th class="p-2">Name</th><th class="p-2">Phone</th><th class="p-2">Place</th><th class="p-2">Product</th><th class="p-2">Check</th></tr></thead>
+    <tbody>${rows.slice(0, 80).map((r) => `<tr class="border-t ${r.issue ? 'bg-rose-50' : ''}"><td class="p-2">${r.i}</td><td class="p-2">${esc(r.name)}</td><td class="p-2">${esc(r.phone)}</td><td class="p-2">${esc(r.place || '—')}</td><td class="p-2">${esc(r.product || '—')}</td><td class="p-2">${esc(r.issue || 'Ready')}</td></tr>`).join('')}</tbody></table></div>
+    <button onclick="runBulkImport()" class="btn-primary text-sm mt-3">Import to Unassigned Pool</button>`;
+  return rows;
+}
+async function runBulkImport() {
+  const rows = previewBulkMap().filter((r) => !r.issue);
+  if (!rows.length) return toast('No valid rows to import', 'error');
+  const res = await db.rpc('import_pool_leads', { p_rows: rows.map((r) => ({ name: r.name, phone: r.phone, place: r.place, product: r.product })) });
+  if (res.error) return toast(res.error.message, 'error');
+  const summary = res.data || {};
+  bulkState.summary = summary;
+  bulkState.insertedIds = summary.ids || [];
+  toast((summary.inserted || 0) + ' inserted, ' + (summary.duplicates || 0) + ' duplicates skipped', 'success');
+  await load();
+  openBulkUpload();
+}
+async function assignImportedLeads() {
+  const user = $('bulk-assign-after')?.value;
+  if (!user) { closeModal(); return; }
+  if (!bulkState.insertedIds.length) return toast('No imported leads to assign', 'error');
+  ok(await db.rpc('assign_leads', { p_ids: bulkState.insertedIds, p_user: user }));
+  closeModal(); toast('Imported leads assigned', 'success'); load();
+}
+
 function periodStart(period) {
   const today = todayStr();
   if (period === 'Today') return today;
@@ -1062,7 +1768,7 @@ function inPeriod(iso, start) {
 }
 function renderTeam(main) {
   const start = periodStart(reportPeriod);
-  const rows = users.map((u) => {
+  const rows = users.filter((u) => u.role === 'caller').map((u) => {
     const mine = leads.filter((l) => l.assigned_to === u.id);
     const soldAll = mine.filter((l) => l.status === 'Closed - Sold');
     const sold = reportPeriod === 'All Time' ? soldAll : soldAll.filter((l) => inPeriod(l.last_called, start));
@@ -1071,22 +1777,172 @@ function renderTeam(main) {
     const idle = attendance.filter((a) => a.user_id === u.id && (!start || a.work_date >= start)).reduce((s, a) => s + Number(a.idle_warnings || 0), 0);
     const premium = sold.reduce((s, l) => s + Number(l.premium || 0), 0);
     const rate = mine.length ? Math.round((soldAll.length / mine.length) * 100) : 0;
-    return { u, leads: mine.length, callsToday, due, sold: sold.length, idle, premium, rate };
+    const work = attendance.filter((a) => a.user_id === u.id && (!start || a.work_date >= start)).reduce((s, a) => s + Number(a.working_seconds || 0), 0);
+    const brk = attendance.filter((a) => a.user_id === u.id && (!start || a.work_date >= start)).reduce((s, a) => s + Number(a.break_seconds || 0), 0);
+    const excess = attendance.filter((a) => a.user_id === u.id && (!start || a.work_date >= start)).reduce((s, a) => s + Number(a.excess_break_seconds || 0), 0);
+    return { u, leads: mine.length, callsToday, due, sold: sold.length, idle, premium, rate, work, brk, excess };
   });
   main.innerHTML = `
     <div class="mb-4">
       <div class="page-kicker">PERFORMANCE</div>
       <h2 class="page-title">Team command</h2>
     </div>
+    <div id="team-achieved" class="mb-4"></div>
     <div class="flex flex-wrap gap-2 mb-3">${['Today','This Week','This Month','All Time'].map((p) => `<button onclick="setPeriod('${p}')" class="tab-chip ${p === reportPeriod ? 'tab-chip-on' : 'tab-chip-off'}">${p}</button>`).join('')}</div>
     <div class="panel table-wrap">
-      <table class="data-table"><thead><tr><th>Caller</th><th>Leads</th><th>Calls</th><th>Due</th><th>Sold</th><th>Conv.</th><th>Idle</th><th>Premium</th></tr></thead>
-      <tbody>${rows.map((r) => `<tr><td class="font-medium">${esc(displayName(r.u))}</td><td>${r.leads}</td><td>${r.callsToday}</td><td>${r.due}</td><td>${r.sold}</td><td>${r.rate}%</td><td>${r.idle}</td><td>${inr(r.premium)}</td></tr>`).join('')}</tbody></table>
+      <table class="data-table"><thead><tr><th>Caller</th><th>Leads</th><th>Calls</th><th>Due</th><th>Sold</th><th>Conv.</th><th>Work</th><th>Break</th><th>Idle</th><th>Premium</th></tr></thead>
+      <tbody>${rows.map((r) => `<tr><td class="font-medium">${esc(displayName(r.u))}</td><td class="tabular">${r.leads}</td><td class="tabular">${r.callsToday}</td><td class="tabular">${r.due}</td><td class="tabular">${r.sold}</td><td class="tabular">${r.rate}%</td><td class="tabular">${formatDuration(r.work)}</td><td class="tabular">${formatHoursMins(r.brk)}${r.excess ? ` <span class="text-rose-600">+${formatHoursMins(r.excess)}</span>` : ''}</td><td class="tabular">${r.idle}</td><td class="tabular">${inr(r.premium)}</td></tr>`).join('')}</tbody></table>
     </div>
-    <div class="mt-4 panel p-4">
-      <h3 class="font-semibold mb-2">Idle warnings today</h3>
-      ${activity.filter((a) => a.kind === 'idle_warning' && istParts(new Date(a.at)).date === todayStr()).map((a) => `<div class="text-sm py-1 border-b border-[#e2e8f0]">${esc(userName(a.user_id))} · ${esc(new Date(a.at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }))}</div>`).join('') || '<p class="text-sm text-slate-500">No idle warnings today.</p>'}
+    <div class="mt-4 grid gap-3 lg:grid-cols-2">
+      <div class="panel p-4">
+        <h3 class="font-semibold mb-2">Idle warnings today</h3>
+        ${activity.filter((a) => a.kind === 'idle_warning' && istParts(new Date(a.at)).date === todayStr()).map((a) => `<div class="text-sm py-1 border-b border-[#e2e8f0]">${esc(userName(a.user_id))} · ${esc(new Date(a.at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }))}</div>`).join('') || '<p class="text-sm text-slate-500">No idle warnings today.</p>'}
+      </div>
+      <div class="panel p-4">
+        <h3 class="font-semibold mb-2">Break-limit warnings</h3>
+        ${activity.filter((a) => a.kind === 'break_overtime').slice(0, 12).map((a) => `<div class="text-sm py-1 border-b border-[#e2e8f0]">${esc(userName(a.user_id))} · ${esc(a.detail || 'Exceeded break allowance')} · ${esc(new Date(a.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</div>`).join('') || '<p class="text-sm text-slate-500">No break overtime alerts yet.</p>'}
+      </div>
     </div>`;
+  loadAchievers('team-achieved');
+}
+function weekBounds(base = todayStr()) {
+  const dow = weekdayNum(istParts(new Date(base + 'T12:00:00+05:30')).weekday);
+  const mondayOffset = -((dow + 6) % 7);
+  const fromDate = new Date(base + 'T12:00:00+05:30');
+  fromDate.setDate(fromDate.getDate() + mondayOffset);
+  const toDate = new Date(fromDate);
+  toDate.setDate(fromDate.getDate() + 6);
+  const iso = (d) => istParts(d).date;
+  return { from: iso(fromDate), to: iso(toDate) };
+}
+async function loadAchievers(slotId = 'qvp-achieved-slot') {
+  const slot = $(slotId);
+  if (!slot || me.role !== 'admin') return;
+  ensureQupPeriod();
+  const res = await db.rpc('get_qvp_achievers', { p_year: qupYear, p_quarter: qupQuarter });
+  achieverRows = res.error ? [] : (res.data?.rows || []);
+  const count = res.error ? 0 : Number(res.data?.count || achieverRows.length);
+  slot.innerHTML = `<button onclick="openAchievers()" class="kpi-card w-full text-left p-4 hover:border-brand/40">
+    <div class="h-0.5 w-8 rounded-full bg-emerald-500 mb-3"></div>
+    <div class="text-slate-500 text-xs font-medium tracking-wide uppercase">Incentive Achieved</div>
+    <div class="mt-2 text-3xl font-extrabold tabular">${count}</div>
+    <div class="mt-1 text-xs text-slate-500">Telecallers with at least one QVP slab in ${esc(qupQuarterLabel(qupYear, qupQuarter))}</div>
+  </button>`;
+}
+function openAchievers() {
+  achieverQuery = '';
+  paintAchievers();
+}
+function paintAchievers() {
+  const needle = achieverQuery.trim().toLowerCase();
+  const rows = achieverRows.filter((r) => !needle || String(r.name || '').toLowerCase().includes(needle));
+  openModal(`<div class="p-5"><div class="flex items-center justify-between mb-4"><div><h2 class="text-2xl font-extrabold">Incentive Achieved</h2><p class="text-sm text-slate-500">Quarterly Variable Pay · ${esc(qupQuarterLabel(qupYear, qupQuarter))}</p></div><button onclick="closeModal()" class="text-slate-500">Close</button></div>
+    <div class="flex flex-wrap gap-2 mb-3">
+      <input id="achiever-search" class="field flex-1" placeholder="Search telecaller" value="${esc(achieverQuery)}">
+      <button onclick="exportAchievers()" class="btn-ghost text-sm">Export CSV</button>
+    </div>
+    <div class="space-y-2 max-h-[28rem] overflow-y-auto">
+      ${rows.map((r) => `<div class="flex items-center gap-3 rounded-2xl border border-slate-200 p-3">
+        ${avatarHtml({ full_name: r.name, photo_url: r.photo_url, username: r.username })}
+        <div class="min-w-0 flex-1">
+          <div class="font-semibold truncate">${esc(r.name)}</div>
+          <div class="text-xs text-slate-500 tabular">${esc(String(r.achievement_percent || 0))}% · ${esc(String(r.active_threshold || ''))}% slab · ${esc(String(r.active_incentive_percent || 0))}% incentive</div>
+        </div>
+        <div class="font-extrabold tabular">${inr(r.estimated_incentive)}</div>
+      </div>`).join('') || '<p class="text-sm text-slate-500">No telecaller has unlocked a QVP slab in this quarter.</p>'}
+    </div></div>`, true);
+  const search = $('achiever-search');
+  if (search) search.oninput = () => { achieverQuery = search.value; paintAchievers(); search.focus(); };
+}
+function exportAchievers() {
+  const header = ['Name','Achievement %','Slab','Incentive %','Estimated payout'];
+  const lines = [header.join(',')].concat(achieverRows.map((r) => [r.name, r.achievement_percent, r.active_threshold, r.active_incentive_percent, r.estimated_incentive].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')));
+  downloadCsv('qvp-incentive-achieved-' + qupYear + '-Q' + qupQuarter + '.csv', lines);
+  toast('Achievers exported', 'success');
+}
+async function renderReports(main) {
+  if (!reportFrom || !reportTo) {
+    const week = weekBounds();
+    reportFrom = week.from;
+    reportTo = week.to;
+  }
+  main.innerHTML = `<div class="mb-4"><div class="page-kicker">REPORTS</div><h2 class="page-title">Weekly staff report</h2></div><div class="panel p-4 text-sm text-slate-500">Loading report…</div>`;
+  const res = await db.rpc('get_staff_report', { p_from: reportFrom, p_to: reportTo, p_user: reportUser || null });
+  if (res.error) {
+    main.innerHTML = `<div class="mb-4"><div class="page-kicker">REPORTS</div><h2 class="page-title">Weekly staff report</h2></div><div class="panel p-4 text-sm text-rose-700">${esc(res.error.message)}</div>`;
+    return;
+  }
+  reportRows = res.data?.rows || [];
+  const totals = reportRows.reduce((acc, r) => {
+    acc.work += Number(r.working_seconds || 0);
+    acc.calls += Number(r.calls || 0);
+    acc.brk += Number(r.break_seconds || 0);
+    acc.excess += Number(r.excess_break_seconds || 0);
+    acc.converted += Number(r.converted || 0);
+    return acc;
+  }, { work: 0, calls: 0, brk: 0, excess: 0, converted: 0 });
+  main.innerHTML = `
+    <div class="mb-4">
+      <div class="page-kicker">REPORTS</div>
+      <h2 class="page-title">Weekly staff report</h2>
+    </div>
+    <div class="panel p-4 mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <label class="text-sm">From<input id="report-from" type="date" value="${esc(reportFrom)}" class="field mt-1"></label>
+      <label class="text-sm">To<input id="report-to" type="date" value="${esc(reportTo)}" class="field mt-1"></label>
+      <label class="text-sm">Telecaller<select id="report-user" class="field mt-1"><option value="">All staff</option>${callers().map((u) => `<option value="${esc(u.id)}" ${reportUser === u.id ? 'selected' : ''}>${esc(displayName(u))}</option>`).join('')}</select></label>
+      <button onclick="applyReportFilters()" class="btn-primary self-end">Apply range</button>
+      <button onclick="resetReportWeek()" class="btn-ghost self-end">This week</button>
+    </div>
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-2 mb-4">
+      ${[['Working hours', formatDuration(totals.work)], ['Calls', totals.calls], ['Break time', formatHoursMins(totals.brk)], ['Excess break', formatHoursMins(totals.excess)], ['Converted', totals.converted]].map(([l, v]) => `<div class="kpi-card p-4"><div class="text-xs uppercase tracking-wide text-slate-500">${l}</div><div class="mt-2 text-2xl font-extrabold tabular">${v}</div></div>`).join('')}
+    </div>
+    <div class="flex flex-wrap gap-2 mb-3">
+      <button onclick="exportStaffReport('csv')" class="btn-ghost text-sm">Export CSV</button>
+      <button onclick="exportStaffReport('xlsx')" class="btn-ghost text-sm">Export XLSX</button>
+    </div>
+    <div class="panel table-wrap">
+      <table class="data-table"><thead><tr><th>Telecaller</th><th>Working hours</th><th>Calls</th><th>Break</th><th>Excess</th><th>Converted</th><th>Interested</th><th>Not Interested</th><th></th></tr></thead>
+      <tbody>${reportRows.map((r) => `<tr>
+        <td class="font-medium">${esc(r.name)}</td>
+        <td class="tabular">${formatDuration(r.working_seconds)}</td>
+        <td class="tabular">${r.calls}</td>
+        <td class="tabular">${formatHoursMins(r.break_seconds)}</td>
+        <td class="tabular">${Number(r.excess_break_seconds) ? `<span class="text-rose-600 font-semibold">${formatHoursMins(r.excess_break_seconds)}</span>` : '—'}${Number(r.break_warnings) ? ' <span class="rounded-full bg-rose-50 text-rose-700 px-2 py-0.5 text-[11px] font-semibold">Warning</span>' : ''}</td>
+        <td class="tabular">${r.converted}</td>
+        <td class="tabular">${r.interested}</td>
+        <td class="tabular">${r.not_interested}</td>
+        <td><button onclick="exportStaffReport('csv', '${esc(r.user_id)}')" class="text-brand font-semibold text-sm">Export</button></td>
+      </tr>`).join('')}</tbody></table>
+    </div>`;
+  icons();
+}
+function applyReportFilters() {
+  reportFrom = $('report-from').value;
+  reportTo = $('report-to').value;
+  reportUser = $('report-user').value;
+  renderReports($('main'));
+}
+function resetReportWeek() {
+  const week = weekBounds();
+  reportFrom = week.from;
+  reportTo = week.to;
+  renderReports($('main'));
+}
+function exportStaffReport(kind, userId) {
+  const rows = userId ? reportRows.filter((r) => r.user_id === userId) : reportRows;
+  const header = ['Name','From','To','Working hours','Calls','Break time','Excess break','Warnings','Converted','Interested','Not Interested'];
+  const data = rows.map((r) => [r.name, reportFrom, reportTo, formatDuration(r.working_seconds), r.calls, formatDuration(r.break_seconds), formatDuration(r.excess_break_seconds), r.break_warnings, r.converted, r.interested, r.not_interested]);
+  const stamp = reportFrom + '-to-' + reportTo + (userId ? '-' + (rows[0]?.name || 'staff') : '-all');
+  if (kind === 'xlsx' && window.XLSX) {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([header, ...data]), 'Report');
+    XLSX.writeFile(wb, 'staff-report-' + stamp + '.xlsx');
+  } else {
+    const lines = [header.join(',')].concat(data.map((row) => row.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')));
+    downloadCsv('staff-report-' + stamp + '.csv', lines);
+  }
+  db.rpc('record_export', { p_kind: 'staff_report', p_detail: stamp });
+  toast('Report exported', 'success');
 }
 function setPeriod(p) { reportPeriod = p; renderMain(); }
 
@@ -1135,6 +1991,7 @@ function openUserForm(id) {
       <select id="uf-role" class="field"><option value="caller" ${u.role === 'caller' ? 'selected' : ''}>Caller</option><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option></select>
       <input id="uf-phone" value="${esc(u.phone || '')}" placeholder="Phone" class="field">
       ${id ? `<label class="text-sm">Joined date<input id="uf-joined" type="date" value="${esc((u.joined_at || '').slice(0, 10))}" class="field mt-1"></label>` : ''}
+      ${id && u.role === 'caller' ? `<label class="text-sm">Break allowance minutes<input id="uf-break" type="number" min="15" max="240" value="${esc(u.allowed_break_minutes || '')}" placeholder="Use global default" class="field mt-1"><span class="text-xs text-slate-500">Leave blank to use the global ${esc(settings.allowed_break_minutes || 90)} minute allowance.</span></label>` : ''}
       <label class="flex items-center gap-2 text-sm"><input id="uf-active" type="checkbox" ${u.active ? 'checked' : ''}> Active</label>
       <button onclick="saveUser('${id || ''}')" class="btn-primary">Save user</button>
       ${id ? `<button onclick="openResetPassword('${id}')" class="btn-ghost">Reset password</button>` : ''}
@@ -1146,7 +2003,11 @@ async function saveUser(id) {
     if (id) {
       await invokeAdmin({ action: 'update', id, ...payload });
       const joined = $('uf-joined')?.value;
-      if (joined) ok(await db.from('profiles').update({ joined_at: joined + 'T00:00:00+05:30' }).eq('id', id));
+      const breakMins = $('uf-break')?.value;
+      const patch = {};
+      if (joined) patch.joined_at = joined + 'T00:00:00+05:30';
+      if ($('uf-break')) patch.allowed_break_minutes = breakMins ? Math.min(240, Math.max(15, Number(breakMins))) : null;
+      if (Object.keys(patch).length) ok(await db.from('profiles').update(patch).eq('id', id));
     } else await invokeAdmin({ action: 'create', ...payload, password: $('uf-pass').value });
     closeModal(); toast(id ? 'User updated' : 'User created', 'success'); load();
   } catch (e) {}
@@ -1196,6 +2057,8 @@ function renderAttendance(main) {
         <div>Login<br><b>${rec?.login_at ? esc(new Date(rec.login_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })) : '—'}</b></div>
         <div>Calls<br><b>${rec?.calls_made || 0}</b></div>
         <div>Idle warnings<br><b>${rec?.idle_warnings || 0}</b></div>
+        <div>Break time<br><b class="tabular">${formatHoursMins(rec?.break_seconds || 0)}</b></div>
+        <div>Excess break<br><b class="tabular">${formatHoursMins(rec?.excess_break_seconds || 0)}</b></div>
       </div></div>`;
     return;
   }
@@ -1221,8 +2084,8 @@ function renderAttendance(main) {
       ${[['Present today', present], ['Late', late], ['Absent', absent], ['Auto-approved', auto]].map(([l, v]) => `<div class="panel p-4"><div class="h-0.5 w-8 rounded-full bg-brand mb-3"></div><div class="text-xs text-slate-500 uppercase tracking-wide">${l}</div><div class="font-extrabold text-3xl mt-1">${v}</div></div>`).join('')}
     </div>
     <div class="panel table-wrap mb-4">
-      <table class="data-table"><thead><tr><th>Name</th><th>Login</th><th>Logout</th><th>Calls</th><th>Idle</th><th>Status</th><th></th></tr></thead>
-      <tbody>${dayRows.map((r) => `<tr><td class="font-medium">${esc(displayName(r.u))}</td><td>${r.rec?.login_at ? esc(new Date(r.rec.login_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })) : '—'}</td><td>${r.rec?.logout_at ? esc(new Date(r.rec.logout_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })) : '—'}</td><td>${r.rec?.calls_made || 0}</td><td>${r.rec?.idle_warnings || 0}</td><td><span class="rounded-full px-2 py-0.5 text-xs font-semibold ${ATT_BADGE[r.status] || 'bg-[#eef2f7]'}">${esc(r.status)}</span></td><td>${r.rec ? `<button onclick="approveAttendance(${r.rec.id})" class="text-ink font-semibold">Approve</button>` : `<button onclick="markAbsent('${r.u.id}')" class="text-rose-600 font-semibold">Mark absent</button>`}</td></tr>`).join('')}</tbody></table>
+      <table class="data-table"><thead><tr><th>Name</th><th>Login</th><th>Logout</th><th>Calls</th><th>Work</th><th>Break</th><th>Idle</th><th>Status</th><th></th></tr></thead>
+      <tbody>${dayRows.map((r) => `<tr><td class="font-medium">${esc(displayName(r.u))}</td><td>${r.rec?.login_at ? esc(new Date(r.rec.login_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })) : '—'}</td><td>${r.rec?.logout_at ? esc(new Date(r.rec.logout_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })) : '—'}</td><td class="tabular">${r.rec?.calls_made || 0}</td><td class="tabular">${formatDuration(r.rec?.working_seconds || 0)}</td><td class="tabular">${formatHoursMins(r.rec?.break_seconds || 0)}${r.rec?.break_limit_hit ? ' <span class="rounded-full bg-rose-50 text-rose-700 px-2 py-0.5 text-[11px] font-semibold">Over</span>' : ''}</td><td class="tabular">${r.rec?.idle_warnings || 0}</td><td><span class="rounded-full px-2 py-0.5 text-xs font-semibold ${ATT_BADGE[r.status] || 'bg-[#eef2f7]'}">${esc(r.status)}</span></td><td>${r.rec ? `<button onclick="approveAttendance(${r.rec.id})" class="text-ink font-semibold">Approve</button>` : `<button onclick="markAbsent('${r.u.id}')" class="text-rose-600 font-semibold">Mark absent</button>`}</td></tr>`).join('')}</tbody></table>
     </div>
     <div class="panel p-4">
       <h3 class="font-semibold mb-2">Month records (${monthRows.length})</h3>
@@ -1247,7 +2110,7 @@ async function markAbsent(userId) {
 }
 function exportAttendance() {
   const rows = attendance.filter((a) => !attMonth || a.work_date.startsWith(attMonth));
-  const lines = ['Name,Date,Login,Logout,Calls,Idle,Status,Auto approved,Notes'].concat(rows.map((a) => [userName(a.user_id), a.work_date, a.login_at, a.logout_at, a.calls_made, a.idle_warnings, a.status, a.auto_approved, a.notes].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')));
+  const lines = ['Name,Date,Login,Logout,Calls,Working,Break,Excess break,Idle,Status,Auto approved,Notes'].concat(rows.map((a) => [userName(a.user_id), a.work_date, a.login_at, a.logout_at, a.calls_made, a.working_seconds, a.break_seconds, a.excess_break_seconds, a.idle_warnings, a.status, a.auto_approved, a.notes].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')));
   downloadCsv('attendance-' + (attMonth || todayStr()) + '.csv', lines);
   db.rpc('record_export', { p_kind: 'attendance', p_detail: attMonth || todayStr() });
   toast('Attendance exported', 'success');
@@ -1272,6 +2135,10 @@ function renderSettings(main) {
           <label class="text-sm">Late login grace minutes<input id="set-grace" type="number" min="0" value="${esc(settings.grace_min)}" class="field mt-1"></label>
           <label class="flex items-center gap-2 text-sm"><input id="set-sound" type="checkbox" ${settings.idle_sound ? 'checked' : ''}> Play alert sound on idle warning</label>
           <label class="text-sm">Official WhatsApp / contact number<input id="set-official" value="${esc(settings.official_number || '')}" class="field mt-1"></label>
+          <label class="text-sm">Unattended recycle days<input id="set-recycle" type="number" min="3" max="5" value="${esc(settings.unattended_recycle_days || 3)}" class="field mt-1"></label>
+          <p class="text-xs text-slate-500">Assigned leads with no call, feedback, follow-up, or conversion after this many days return to the unassigned pool. Allowed range is 3 to 5 days.</p>
+          <label class="text-sm">Allowed break minutes<input id="set-break" type="number" min="15" max="240" value="${esc(settings.allowed_break_minutes || 90)}" class="field mt-1"></label>
+          <p class="text-xs text-slate-500">Default daily break allowance for telecallers. Override it per user from Users. Default is 90 minutes.</p>
           <button onclick="saveSettings()" class="btn-primary">Save settings</button>
         </div>
       </div>
@@ -1299,6 +2166,8 @@ async function saveSettings() {
     grace_min: Number($('set-grace').value) || 0,
     idle_sound: $('set-sound').checked,
     official_number: $('set-official')?.value.trim() || settings.official_number,
+    unattended_recycle_days: Math.min(5, Math.max(3, Number($('set-recycle')?.value) || 3)),
+    allowed_break_minutes: Math.min(240, Math.max(15, Number($('set-break')?.value) || 90)),
     updated_at: new Date().toISOString()
   };
   ok(await db.from('crm_settings').upsert(payload));
@@ -1378,6 +2247,17 @@ function checkIdle() {
   }
   const clock = $('working-time');
   if (clock) clock.textContent = formatDuration(workingSecondsNow());
+  const breakTimer = $('break-timer');
+  if (breakTimer) breakTimer.textContent = formatDuration(breakSecondsNow());
+  const breakRemain = $('break-remaining');
+  if (breakRemain) breakRemain.textContent = formatHoursMins(remainingBreakSeconds());
+  const breakLine = $('break-allowance-line');
+  if (breakLine) breakLine.textContent = 'Break allowance today: ' + formatHoursMins(allowedBreakMinutes() * 60) + '. Remaining ' + formatHoursMins(remainingBreakSeconds()) + '.';
+  const breakOver = $('break-overtime');
+  if (breakOver && excessBreakSeconds()) {
+    breakOver.className = 'mt-3 rounded-xl bg-rose-600 text-white px-3 py-2 text-sm font-semibold';
+    breakOver.textContent = 'Exceeding Limit Warning · overtime ' + formatDuration(excessBreakSeconds());
+  }
   if (!me || me.role !== 'caller' || idleOpen) return;
   const timeout = (Number(settings.idle_timeout_min) || 15) * 60 * 1000;
   if (Date.now() - lastActivity >= timeout) {
@@ -1400,6 +2280,17 @@ function startTrackers() {
   workClockTimer = setInterval(() => {
     const clock = $('working-time');
     if (clock) clock.textContent = formatDuration(workingSecondsNow());
+    const breakTimer = $('break-timer');
+    if (breakTimer) breakTimer.textContent = formatDuration(breakSecondsNow());
+    const breakRemain = $('break-remaining');
+    if (breakRemain) breakRemain.textContent = formatHoursMins(remainingBreakSeconds());
+    const breakLine = $('break-allowance-line');
+    if (breakLine) breakLine.textContent = 'Break allowance today: ' + formatHoursMins(allowedBreakMinutes() * 60) + '. Remaining ' + formatHoursMins(remainingBreakSeconds()) + '.';
+    const breakOver = $('break-overtime');
+    if (breakOver && excessBreakSeconds()) {
+      breakOver.className = 'mt-3 rounded-xl bg-rose-600 text-white px-3 py-2 text-sm font-semibold';
+      breakOver.textContent = 'Exceeding Limit Warning · overtime ' + formatDuration(excessBreakSeconds());
+    }
   }, 1000);
 }
 function onUserActivity() {
@@ -1448,8 +2339,14 @@ function qupPct(achieved, target) {
   return Math.round((Number(achieved) / Number(target)) * 1000) / 10;
 }
 function qupBar(achieved, target) {
-  const pct = Math.max(0, Math.min(100, qupPct(achieved, target)));
-  return `<div class="mt-3 h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-brand" style="width:${pct}%"></div></div>`;
+  const raw = qupPct(achieved, target);
+  const pct = Math.max(0, Math.min(100, raw * (100 / 140)));
+  return `<div class="progress-track mt-3"><div class="progress-fill" style="width:${pct}%"></div>
+    <span class="progress-mark" style="left:${(100 / 140) * 100}%" title="100%"></span>
+    <span class="progress-mark" style="left:${(120 / 140) * 100}%" title="120%"></span>
+    <span class="progress-mark" style="left:99%" title="140%"></span>
+  </div>
+  <div class="mt-1 flex justify-between text-[10px] font-semibold text-slate-400"><span>0%</span><span>100%</span><span>120%</span><span>140%</span></div>`;
 }
 function joinedMonthStart(user = me) {
   const raw = user?.joined_at;
@@ -1462,16 +2359,23 @@ function qupQuarterAllowed(year, quarter, user = me) {
   return months[2] >= joinedMonthStart(user);
 }
 function qupYearOptions() {
-  const now = qupPeriodNow();
-  const startYear = me.role === 'admin' ? now.year - 2 : Number(joinedMonthStart().slice(0, 4));
+  const currentYear = Number(todayStr().slice(0, 4));
+  const end = Math.max(currentYear, 2026) + 1;
   const years = [];
-  for (let y = startYear; y <= now.year + 1; y++) years.push(y);
+  for (let y = 2026; y <= end; y++) years.push(y);
+  if (me.role !== 'admin') {
+    const joinedYear = Number(joinedMonthStart().slice(0, 4));
+    return years.filter((y) => y >= Math.max(2026, joinedYear) || [1, 2, 3, 4].some((q) => qupQuarterAllowed(y, q)));
+  }
   return years;
 }
 function ensureQupPeriod() {
-  if (!qupYear || !qupQuarter) {
-    const now = qupPeriodNow();
-    qupYear = now.year;
+  const years = qupYearOptions();
+  const now = qupPeriodNow();
+  if (!qupYear || !years.includes(qupYear)) qupYear = years.includes(now.year) ? now.year : years[0];
+  if (!qupQuarter) qupQuarter = now.quarter;
+  if (me.role !== 'admin' && !qupQuarterAllowed(qupYear, qupQuarter)) {
+    qupYear = years.includes(now.year) ? now.year : years[0];
     qupQuarter = now.quarter;
   }
 }
@@ -1492,10 +2396,13 @@ function applyQupDraft(data) {
 }
 async function fetchQup(userId) {
   ensureQupPeriod();
-  const res = await db.rpc('get_qup', { p_user: userId, p_year: qupYear, p_quarter: qupQuarter });
+  let res = await db.rpc('get_qvp', { p_user: userId, p_year: qupYear, p_quarter: qupQuarter });
+  if (res.error && /get_qvp|schema cache|does not exist/i.test(res.error.message)) {
+    res = await db.rpc('get_qup', { p_user: userId, p_year: qupYear, p_quarter: qupQuarter });
+  }
   if (res.error) {
-    if (/get_qup|schema cache|does not exist|qup_/i.test(res.error.message)) {
-      throw new Error('Run migration.sql to enable Quarterly Target & Incentive (QUP).');
+    if (/get_qvp|get_qup|schema cache|does not exist|qup_/i.test(res.error.message)) {
+      throw new Error('Run migration.sql to enable Quarterly Variable Pay (QVP).');
     }
     throw res.error;
   }
@@ -1525,9 +2432,9 @@ function renderQupSummary(data) {
         <div class="page-kicker">MONTHLY</div>
         <h3 class="font-extrabold text-2xl mt-1">${esc(qupMonthLabel(data.current_month))}</h3>
         <div class="mt-3 grid grid-cols-3 gap-2 text-sm">
-          <div><div class="text-xs text-slate-500">Target</div><div class="font-semibold">${inr(monthlyTarget)}</div></div>
-          <div><div class="text-xs text-slate-500">Achieved</div><div class="font-semibold">${inr(monthlyAchieved)}</div></div>
-          <div><div class="text-xs text-slate-500">Gap</div><div class="font-semibold">${inr(monthlyGap)}</div></div>
+          <div><div class="text-xs text-slate-500">Target</div><div class="font-semibold tabular">${inr(monthlyTarget)}</div></div>
+          <div><div class="text-xs text-slate-500">Achieved</div><div class="font-semibold tabular">${inr(monthlyAchieved)}</div></div>
+          <div><div class="text-xs text-slate-500">Gap</div><div class="font-semibold tabular">${inr(monthlyGap)}</div></div>
         </div>
         ${qupBar(monthlyAchieved, monthlyTarget)}
         <div class="mt-2 text-xs text-slate-500">${monthlyTarget > 0 ? qupPct(monthlyAchieved, monthlyTarget) + '% of monthly target' : 'Monthly target is not set'}</div>
@@ -1536,13 +2443,13 @@ function renderQupSummary(data) {
         <div class="page-kicker">QUARTERLY</div>
         <h3 class="font-extrabold text-2xl mt-1">${esc(qupQuarterLabel(data.year, data.quarter))}</h3>
         <div class="mt-3 grid grid-cols-2 gap-2 text-sm">
-          <div><div class="text-xs text-slate-500">Target</div><div class="font-semibold">${inr(quarterlyTarget)}</div></div>
-          <div><div class="text-xs text-slate-500">Achieved</div><div class="font-semibold">${inr(quarterlyAchieved)}</div></div>
-          <div><div class="text-xs text-slate-500">Gap</div><div class="font-semibold">${inr(quarterlyGap)}</div></div>
-          <div><div class="text-xs text-slate-500">Achievement</div><div class="font-semibold">${quarterlyTarget > 0 ? achievement + '%' : '—'}</div></div>
+          <div><div class="text-xs text-slate-500">Target</div><div class="font-semibold tabular">${inr(quarterlyTarget)}</div></div>
+          <div><div class="text-xs text-slate-500">Achieved</div><div class="font-semibold tabular">${inr(quarterlyAchieved)}</div></div>
+          <div><div class="text-xs text-slate-500">Gap</div><div class="font-semibold tabular">${inr(quarterlyGap)}</div></div>
+          <div><div class="text-xs text-slate-500">Achievement</div><div class="font-semibold tabular">${quarterlyTarget > 0 ? achievement + '%' : '—'}</div></div>
         </div>
         ${qupBar(quarterlyAchieved, quarterlyTarget)}
-        <div class="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-sm">Estimated incentive <b>${inr(incentive)}</b>${data.active_threshold ? ` · ${esc(String(data.active_threshold))}% slab` : ' · No slab unlocked yet'}</div>
+        <div class="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-sm">Estimated incentive <b class="tabular">${inr(incentive)}</b>${data.active_threshold ? ` · ${esc(String(data.active_threshold))}% slab` : ' · No slab unlocked yet'}</div>
       </div>
     </div>`;
 }
@@ -1562,7 +2469,7 @@ function renderQupSlabs(data, editable) {
           const needed = Number((data?.slabs || []).find((s) => Number(s.threshold_percent) === Number(slab.threshold_percent))?.amount_needed || 0);
           const unlock = Number((data?.slabs || []).find((s) => Number(s.threshold_percent) === Number(slab.threshold_percent))?.unlock_amount || 0);
           const card = state === 'active'
-            ? 'border-2 border-emerald-500 bg-emerald-50/70'
+            ? 'border-2 border-emerald-500 bg-emerald-50/70 shadow-sm'
             : state === 'superseded'
               ? 'border border-slate-200 bg-slate-50 opacity-60'
               : 'border border-slate-200 bg-white';
@@ -1570,13 +2477,13 @@ function renderQupSlabs(data, editable) {
             <div class="flex items-start justify-between gap-2">
               <div>
                 <div class="font-semibold">${esc(slab.label || slab.threshold_percent + '%')} · ${esc(String(slab.threshold_percent))}% target</div>
-                <div class="text-sm text-slate-600 mt-1">Incentive ${esc(String(slab.incentive_percent))}% · payout ${inr(payout)}</div>
+                <div class="text-sm text-slate-600 mt-1 tabular">Incentive ${esc(String(slab.incentive_percent))}% · payout ${inr(payout)}</div>
               </div>
               ${state === 'active' ? '<span class="inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white px-2 py-0.5 text-xs font-semibold"><i data-lucide="check" class="w-3 h-3"></i>Achieved</span>' : ''}
               ${state === 'superseded' ? '<span class="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-xs font-semibold"><i data-lucide="check" class="w-3 h-3"></i>Completed</span>' : ''}
               ${state === 'locked' ? '<span class="rounded-full bg-[#eef2f7] text-slate-600 px-2 py-0.5 text-xs font-semibold">Locked</span>' : ''}
             </div>
-            ${state === 'locked' ? `<div class="mt-2 text-sm text-slate-600">${Number(data?.quarterly_target) > 0 ? `Need ${inr(needed)} more to reach ${inr(unlock)}` : 'Set a quarterly target to unlock this slab'}</div>` : ''}
+            ${state === 'locked' ? `<div class="mt-2 text-sm text-slate-600 tabular">${Number(data?.quarterly_target) > 0 ? `Need ${inr(needed)} more to reach ${inr(unlock)}` : 'Set a quarterly target to unlock this slab'}</div>` : ''}
             ${editable ? `<div class="mt-3 grid grid-cols-3 gap-2">
               <label class="text-xs">Threshold %<input type="number" min="1" step="0.1" value="${esc(slab.threshold_percent)}" class="field mt-1" oninput="updateQupSlab(${idx}, 'threshold_percent', this.value)"></label>
               <label class="text-xs">Incentive %<input type="number" min="0" step="0.1" value="${esc(slab.incentive_percent)}" class="field mt-1" oninput="updateQupSlab(${idx}, 'incentive_percent', this.value)"></label>
@@ -1595,9 +2502,9 @@ function renderQup(main) {
     qupUser = first ? first.id : '';
   }
   const userId = me.role === 'admin' ? qupUser : me.id;
-  main.innerHTML = `<div class="mb-4"><div class="page-kicker">QUARTERLY PERFORMANCE</div><h2 class="page-title">${me.role === 'admin' ? 'QUP targets' : 'My QUP'}</h2></div><div class="panel p-4 text-sm text-slate-500">Loading QUP…</div>`;
+  main.innerHTML = `<div class="mb-4"><div class="page-kicker">QUARTERLY VARIABLE PAY</div><h2 class="page-title" title="Quarterly Variable Pay">${me.role === 'admin' ? 'QVP targets' : 'My QVP'}</h2><p class="text-sm text-slate-500 mt-1">Quarterly Variable Pay</p></div><div class="panel p-4 text-sm text-slate-500">Loading QVP…</div>`;
   if (!userId) {
-    main.innerHTML = `<div class="mb-4"><div class="page-kicker">QUARTERLY PERFORMANCE</div><h2 class="page-title">QUP targets</h2></div><div class="panel p-4 text-sm text-slate-500">Add a telecaller before setting quarterly targets.</div>`;
+    main.innerHTML = `<div class="mb-4"><div class="page-kicker">QUARTERLY VARIABLE PAY</div><h2 class="page-title" title="Quarterly Variable Pay">QVP targets</h2></div><div class="panel p-4 text-sm text-slate-500">Add a telecaller before setting quarterly targets.</div>`;
     return;
   }
   qupLoading = true;
@@ -1607,7 +2514,7 @@ function renderQup(main) {
     paintQup(main);
   }).catch((err) => {
     qupLoading = false;
-    main.innerHTML = `<div class="mb-4"><div class="page-kicker">QUARTERLY PERFORMANCE</div><h2 class="page-title">${me.role === 'admin' ? 'QUP targets' : 'My QUP'}</h2></div><div class="panel p-4 text-sm text-rose-700">${esc(err.message || 'Could not load QUP')}</div>`;
+    main.innerHTML = `<div class="mb-4"><div class="page-kicker">QUARTERLY VARIABLE PAY</div><h2 class="page-title" title="Quarterly Variable Pay">${me.role === 'admin' ? 'QVP targets' : 'My QVP'}</h2></div><div class="panel p-4 text-sm text-rose-700">${esc(err.message || 'Could not load QVP')}</div>`;
   });
 }
 function paintQup(main) {
@@ -1628,7 +2535,7 @@ function paintQup(main) {
     </div>`;
   if (me.role !== 'admin') {
     main.innerHTML = `
-      <div class="mb-4"><div class="page-kicker">QUARTERLY PERFORMANCE</div><h2 class="page-title">My Performance</h2></div>
+      <div class="mb-4"><div class="page-kicker">QUARTERLY VARIABLE PAY</div><h2 class="page-title" title="Quarterly Variable Pay">My QVP</h2><p class="text-sm text-slate-500 mt-1">Quarterly Variable Pay</p></div>
       ${filters}
       ${renderQupSummary(qupData)}
       ${renderQupSlabs(qupData, false)}`;
@@ -1638,7 +2545,8 @@ function paintQup(main) {
   const months = qupData.months || [];
   const monthSum = qupDraftMonths.reduce((s, n) => s + Number(n || 0), 0);
   main.innerHTML = `
-    <div class="mb-4"><div class="page-kicker">QUARTERLY PERFORMANCE</div><h2 class="page-title">QUP targets & slabs</h2></div>
+    <div class="mb-4"><div class="page-kicker">QUARTERLY VARIABLE PAY</div><h2 class="page-title" title="Quarterly Variable Pay">QVP targets & slabs</h2><p class="text-sm text-slate-500 mt-1">Quarterly Variable Pay</p></div>
+    <div id="qvp-achieved-slot" class="mb-4"></div>
     ${filters}
     <div class="panel p-4 mb-4">
       <h3 class="font-semibold mb-3">Quarter calendar</h3>
@@ -1659,12 +2567,13 @@ function paintQup(main) {
         <label class="text-sm">Quarterly target ₹<input id="qup-q-target" type="number" min="0" value="${esc(qupDraftOverride ? qupDraftQuarter : monthSum)}" class="field mt-1" ${qupDraftOverride ? '' : 'readonly'} oninput="qupDraftQuarter = Number(this.value) || 0"></label>
         <label class="flex items-center gap-2 text-sm mt-6"><input id="qup-override" type="checkbox" ${qupDraftOverride ? 'checked' : ''} onchange="toggleQupOverride(this.checked)"> Override auto-sum of monthly targets</label>
       </div>
-      <div class="mt-2 text-xs text-slate-500">Auto-sum ${inr(monthSum)}. Achieved this quarter ${inr(qupData.quarterly_achieved)}.</div>
+      <div class="mt-2 text-xs text-slate-500 tabular">Auto-sum ${inr(monthSum)}. Achieved this quarter ${inr(qupData.quarterly_achieved)}.</div>
       <button onclick="saveQupAdmin()" class="btn-primary mt-4">Save targets and slabs</button>
     </div>
     ${renderQupSummary(qupData)}
     ${renderQupSlabs(qupData, true)}`;
   icons();
+  loadAchievers();
 }
 function changeQupUser(id) { qupUser = id; renderQup($('main')); }
 function changeQupYear(year) { qupYear = Number(year); renderQup($('main')); }
@@ -1719,7 +2628,9 @@ function removeQupSlab(idx) {
 }
 async function saveQupCalendar(value) {
   try {
-    ok(await db.rpc('save_qup_calendar', { p_q1_start_month: Number(value) }));
+    let cal = await db.rpc('save_qvp_calendar', { p_q1_start_month: Number(value) });
+    if (cal.error && /save_qvp_calendar|schema cache|does not exist/i.test(cal.error.message)) cal = await db.rpc('save_qup_calendar', { p_q1_start_month: Number(value) });
+    ok(cal);
     settings.qup_q1_start_month = Number(value);
     const now = qupPeriodNow();
     qupYear = now.year;
@@ -1731,17 +2642,24 @@ async function saveQupCalendar(value) {
 async function saveQupAdmin() {
   if (!qupUser) return toast('Choose a telecaller', 'error');
   try {
-    ok(await db.rpc('save_qup_slabs', { p_year: qupYear, p_quarter: qupQuarter, p_slabs: qupDraftSlabs }));
-    const data = ok(await db.rpc('save_qup_targets', {
+    let slabsRes = await db.rpc('save_qvp_slabs', { p_year: qupYear, p_quarter: qupQuarter, p_slabs: qupDraftSlabs });
+    if (slabsRes.error && /save_qvp_slabs|schema cache|does not exist/i.test(slabsRes.error.message)) {
+      slabsRes = await db.rpc('save_qup_slabs', { p_year: qupYear, p_quarter: qupQuarter, p_slabs: qupDraftSlabs });
+    }
+    ok(slabsRes);
+    const targetArgs = {
       p_user: qupUser,
       p_year: qupYear,
       p_quarter: qupQuarter,
       p_month_targets: qupDraftMonths,
       p_quarterly_target: qupDraftOverride ? qupDraftQuarter : qupDraftMonths.reduce((s, n) => s + Number(n || 0), 0),
       p_override: qupDraftOverride
-    }));
+    };
+    let targetRes = await db.rpc('save_qvp_targets', targetArgs);
+    if (targetRes.error && /save_qvp_targets|schema cache|does not exist/i.test(targetRes.error.message)) targetRes = await db.rpc('save_qup_targets', targetArgs);
+    const data = ok(targetRes);
     applyQupDraft(data);
-    toast('QUP targets and slabs saved', 'success');
+    toast('QVP targets and slabs saved', 'success');
     paintQup($('main'));
   } catch (e) {}
 }
@@ -1752,6 +2670,7 @@ async function heartbeat(active = true) {
   if (res.error) return;
   presence = res.data || presence;
   presenceTick = Date.now();
+  if (typeof presence.on_break === 'boolean') onBreak = presence.on_break;
 }
 async function refreshQueue() {
   const res = await db.rpc('get_caller_queue');
@@ -1785,9 +2704,10 @@ function renderCallerDashboard(main) {
       </div>
       <div class="panel p-4">
         <div class="flex items-center gap-2 text-slate-600"><i data-lucide="clock" class="w-5 h-5"></i><span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Working Time</span></div>
-        <div id="working-time" class="mt-3 text-3xl font-extrabold">${formatDuration(workingSecondsNow())}</div>
+        <div id="working-time" class="mt-3 text-3xl font-extrabold tabular">${formatDuration(workingSecondsNow())}</div>
       </div>
     </div>
+    ${onBreak ? breakPanelHtml() : ''}
     <div class="grid gap-3 lg:grid-cols-3">
       <div class="panel p-4">
         <div class="page-kicker">TODAY</div>
@@ -1810,15 +2730,54 @@ function renderCallerDashboard(main) {
         <div class="mt-4 flex flex-col gap-2">
           <button onclick="startWork()" class="btn-primary w-full"><i data-lucide="play" class="w-4 h-4"></i> Start Work</button>
           <button onclick="toggleBreak()" class="btn-ghost w-full">${onBreak ? 'Resume from break' : 'Go on break'}</button>
+          <p id="break-allowance-line" class="text-xs text-slate-500">Break allowance today: ${formatHoursMins(allowedBreakMinutes() * 60)}. Remaining ${formatHoursMins(remainingBreakSeconds())}.</p>
         </div>
       </div>
     </div>`;
   icons();
 }
+function breakPanelHtml() {
+  const excess = excessBreakSeconds();
+  return `<div class="panel p-4 mb-4 ${excess ? 'border-rose-300 bg-rose-50/70' : ''}">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <div class="page-kicker">BREAK</div>
+        <h3 class="text-lg font-extrabold mt-1">On break</h3>
+        <div id="break-timer" class="mt-2 text-3xl font-extrabold tabular">${formatDuration(breakSecondsNow())}</div>
+      </div>
+      <div class="text-right">
+        <div class="text-xs uppercase tracking-wide text-slate-500">Remaining break time</div>
+        <div id="break-remaining" class="mt-1 text-2xl font-extrabold tabular">${formatHoursMins(remainingBreakSeconds())}</div>
+        <div class="text-xs text-slate-500 mt-1">Allowance ${formatHoursMins(allowedBreakMinutes() * 60)}</div>
+      </div>
+    </div>
+    ${excess ? `<div id="break-overtime" class="mt-3 rounded-xl bg-rose-600 text-white px-3 py-2 text-sm font-semibold">Exceeding Limit Warning · overtime ${formatDuration(excess)}</div>` : '<div id="break-overtime"></div>'}
+  </div>`;
+}
 async function toggleBreak() {
-  onBreak = !onBreak;
-  await heartbeat(!onBreak);
-  toast(onBreak ? 'Break started. Working time paused.' : 'Back online.', onBreak ? 'warn' : 'success');
+  if (!onBreak) {
+    const res = await db.rpc('start_break');
+    if (res.error) {
+      onBreak = true;
+      await heartbeat(false);
+    } else {
+      presence = res.data || presence;
+      presenceTick = Date.now();
+      onBreak = true;
+    }
+    toast('Break started. Working time paused.', 'warn');
+  } else {
+    const res = await db.rpc('end_break');
+    if (res.error) {
+      onBreak = false;
+      await heartbeat(true);
+    } else {
+      presence = res.data || presence;
+      presenceTick = Date.now();
+      onBreak = false;
+    }
+    toast('Back online.', 'success');
+  }
   renderShell();
 }
 async function startWork() {
@@ -1998,7 +2957,8 @@ Object.assign(window, {
   exportAttendance, saveSettings, saveWaTemplate, resumeWorking,
   changeQupUser, changeQupYear, changeQupQuarter, updateQupMonth, toggleQupOverride,
   updateQupSlab, addQupSlab, removeQupSlab, saveQupCalendar, saveQupAdmin,
-  startWork, toggleBreak, syncQueueForm, saveQueueFeedback, saveProfilePhoto, changeOwnPassword
+  startWork, toggleBreak, syncQueueForm, saveQueueFeedback, saveProfilePhoto, changeOwnPassword,
+  openAchievers, exportAchievers, applyReportFilters, resetReportWeek, exportStaffReport
 });
 
 start();

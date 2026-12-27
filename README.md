@@ -19,9 +19,9 @@ If this project is already live, back up first, then run only `migration.sql`. D
 
 If a table is not visible in the app, re-run `migration.sql`. Newer projects need the GRANT statements in that file for `profiles`, `leads`, `calls`, `crm_settings`, `attendance`, `activity_logs`, `qup_quarter_targets`, `qup_slabs`, and `qup_audit`. The `admin-users` Edge Function also needs those tables granted to `service_role`.
 
-QUP (Quarterly Performance) uses sold premium (`Closed - Sold`) as collected amount. Admin sets monthly targets, optional quarterly override, and incentive slabs per quarter. Telecallers open **My Performance**. History starts from the telecaller's `joined_at` month. Default quarter calendar is Q1 = Jan–Mar; Admin can switch Q1 to April for India FY.
+QVP (Quarterly Variable Pay) uses sold premium (`Closed - Sold`) as collected amount. Existing `qup_*` tables and RPCs stay in place, with `get_qvp` / `save_qvp_*` aliases. Admin sets monthly targets, optional quarterly override, and incentive slabs per quarter. Telecallers open **My QVP**. Year options start at 2026 and advance automatically. History starts from the telecaller's `joined_at` month. Default quarter calendar is Q1 = Jan–Mar; Admin can switch Q1 to April for India FY.
 
-Telecaller panel: **My Dashboard**, **My Leads**, **My Call History**, **My Performance**, **My Profile**, **Logout**. Start Work follows today's follow-ups, then yesterday's unanswered leads, then fresh leads. Reference leads stay locked to the telecaller who added them. Admin Settings includes `idle_timeout_min`, WhatsApp templates, and the official contact number.
+Telecaller panel: **My Dashboard**, **My Leads**, **My Call History**, **My QVP**, **My Profile**, **Logout**. Start Work follows today's follow-ups, then yesterday's unanswered leads, then fresh leads. Reference leads stay locked to the telecaller who added them. Breaks pause working time and count against `allowed_break_minutes` (default 90, per-user override allowed). Admin Settings includes `idle_timeout_min`, break allowance, WhatsApp templates, and the official contact number.
 
 If login says **Invalid login credentials**, the Auth user does not exist yet, or the email/password does not match. In Authentication > Users, add `admin@crm.local` with password `Temp@1234` and tick Auto Confirm. The app login box uses username `admin`, not the full email.
 
@@ -57,8 +57,8 @@ In `index.html`, set `URL_` (Project URL) and `KEY` (anon / publishable key). Ne
 5. Caller: log in during shift hours. Attendance should auto-approve as Present, or Late after the grace period.
 6. Leave the caller idle past the timeout during working hours. Confirm the warning banner/modal, Resume Working, and the admin idle count.
 7. Caller: use Today, Call / WhatsApp / templates, No Answer, Follow Up Tomorrow, and Log call.
-8. Admin: import leads, export CSV, bulk reassign, attendance date/month filters, Approve/override, and attendance CSV export.
+8. Admin: add a lead to the unassigned pool, bulk upload Excel/CSV, assign by range/checkbox/equal split, reclaim or reassign, export CSV, attendance date/month filters, Approve/override, and attendance CSV export. Unattended assigned leads recycle after `unattended_recycle_days` (3–5, default 3) if there is no call, feedback, follow-up, or conversion.
 9. Click Logout and confirm `logout_at` is stored on today's attendance row.
-10. Admin > QUP: pick a caller and quarter, set monthly targets and slab incentive %, Save. Caller > My Performance: check monthly/quarterly cards, gap, achievement %, estimated incentive, slab states, and that months before joining are hidden.
+10. Admin > QVP: pick a caller and quarter, set monthly targets and slab incentive %, Save. Caller > My QVP: check monthly/quarterly cards, gap, achievement %, estimated incentive, slab states, and that months before joining are hidden. Admin Team / QVP: open Incentive Achieved. Admin Reports: weekly range, break overtime, CSV/XLSX export.
 11. Caller > My Dashboard: check Total Calls, Connected, Converted, Working Time, Today's Follow-ups, Add Lead, and Start Work. Save & Next stays disabled until status, required follow-up date, and note are filled.
 12. Caller > My Profile: username is read-only; photo upload and password change with current password work.
