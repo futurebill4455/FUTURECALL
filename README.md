@@ -47,7 +47,7 @@ In `index.html`, set `URL_` (Project URL) and `KEY` (anon / publishable key). Ne
 
 ## 4. Deploy the web app
 1. GitHub: upload `index.html`.
-2. Netlify or Cloudflare Pages: import the repository. No build command. Upload `index.html` together with the `assets/login` character images.
+2. Netlify or Cloudflare Pages: import the repository. No build command.
 
 ## 5. How to test
 1. Sign in with the temporary password `Temp@1234`. Admin username `admin`, user username `anu`. The app appends `@crm.local` and redirects by role. Change this password after first use.
