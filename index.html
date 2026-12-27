@@ -111,13 +111,56 @@
     .login-page.is-settled .login-silk { transition: opacity .62s ease, transform .62s ease; }
     .login-layout { position: relative; z-index: 1; min-height: 100vh; display: grid; }
     .login-stage { display: none; }
-    .login-mobile-strip { position: relative; overflow: hidden; height: 6.4rem; margin: 0 0 1rem; border-radius: 1.25rem; border: 1px solid rgba(226,232,240,.9); background: rgba(255,255,255,.82); }
+    .login-mobile-strip { position: relative; overflow: hidden; min-height: 12.4rem; margin: 0 0 1rem; border-radius: 1.25rem; border: 1px solid rgba(226,232,240,.9); background: linear-gradient(180deg, #fff 0%, #F5F7FA 100%); }
+    .login-page[data-role="admin"] .login-mobile-strip { background: linear-gradient(180deg, #fff 0%, #F4F6F8 100%); }
     .login-mobile-strip .login-badge,
     .login-mobile-strip .login-bar,
     .login-mobile-strip .login-orbit,
     .login-mobile-strip .login-ring,
     .login-mobile-strip .login-stream { display: none; }
     .login-mobile-strip .login-copy-stack { min-height: 2.6rem; }
+    .login-mascot { position: relative; width: 100%; }
+    .login-mascot-stage { position: relative; overflow: visible; min-height: 20rem; border-radius: 1.5rem; border: 1px solid rgba(226,232,240,.95); background:
+      radial-gradient(220px 140px at 50% 18%, rgba(30,94,255,.12), transparent 70%),
+      linear-gradient(180deg, #FFFFFF 0%, #F5F7FA 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.9); }
+    .login-page[data-role="admin"] .login-mascot-stage { background:
+      radial-gradient(220px 140px at 50% 18%, rgba(49,46,129,.14), transparent 70%),
+      linear-gradient(180deg, #FFFFFF 0%, #F4F6F8 100%); }
+    .login-mascot.is-compact .login-mascot-stage { min-height: 11.2rem; overflow: hidden; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+    .login-mascot-figure { position: absolute; inset: 0; display: grid; place-items: end center; }
+    .login-mascot-figure picture { display: contents; }
+    .login-mascot-img { position: absolute; bottom: -0.2rem; left: 50%; width: min(15.4rem, 74%); height: auto; opacity: 0; transform: translate3d(-50%, 6px, 0) scale(.985); transform-origin: 50% 88%; transition: opacity .16s ease, transform .28s cubic-bezier(.2,.8,.2,1); filter: drop-shadow(0 14px 16px rgba(15,23,42,.14)); pointer-events: none; user-select: none; }
+    .login-mascot[data-mode="idle"] .login-mascot-idle,
+    .login-mascot[data-mode="thinking"] .login-mascot-thinking,
+    .login-mascot[data-mode="covering"] .login-mascot-covering,
+    .login-mascot[data-mode="peeking"] .login-mascot-peeking,
+    .login-mascot[data-mode="success"] .login-mascot-idle { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); animation: loginMascotBreathe 4.8s ease-in-out infinite; }
+    .login-mascot[data-mode="thinking"] .login-mascot-thinking { animation: loginMascotThink 2.7s ease-in-out infinite; }
+    .login-mascot[data-mode="covering"] .login-mascot-covering { animation: loginMascotCover 2.9s ease-in-out infinite; }
+    .login-mascot[data-mode="peeking"] .login-mascot-peeking { animation: loginMascotPeek 1.8s ease-in-out infinite; }
+    .login-mascot[data-mode="success"] .login-mascot-idle { animation: loginMascotSuccess .7s cubic-bezier(.18,.89,.32,1.2) both; }
+    .login-mascot.is-compact .login-mascot-img { width: min(10.6rem, 48%); bottom: -0.15rem; }
+    .login-mascot-shadow { position: absolute; right: 22%; bottom: .35rem; left: 22%; height: 1rem; border-radius: 50%; background: rgba(15,23,42,.12); filter: blur(8px); }
+    .login-mascot-spark { position: absolute; z-index: 3; color: #1E5EFF; opacity: .72; animation: loginMascotTwinkle 2.4s ease-in-out infinite; }
+    .login-page[data-role="admin"] .login-mascot-spark { color: #312E81; }
+    .login-mascot-spark-a { top: 18%; left: 12%; }
+    .login-mascot-spark-b { top: 28%; right: 12%; animation-delay: -1.1s; }
+    .login-mascot-note { position: absolute; z-index: 4; top: .85rem; left: .85rem; max-width: calc(100% - 1.7rem); padding: .4rem .7rem; border-radius: .9rem .9rem .35rem .9rem; border: 1px solid #e2e8f0; background: rgba(255,255,255,.94); color: #334155; font-size: .72rem; font-weight: 700; box-shadow: 0 8px 18px rgba(15,23,42,.06); }
+    .login-mascot.is-compact .login-mascot-note { top: .55rem; left: auto; right: .7rem; font-size: .68rem; border-radius: .9rem .9rem .9rem .35rem; }
+    .login-mascot-success { position: absolute; inset: 0; pointer-events: none; }
+    .login-mascot-success span { position: absolute; color: #1E5EFF; animation: loginMascotBurst .9s ease both; }
+    .login-page[data-role="admin"] .login-mascot-success span { color: #312E81; }
+    .login-mascot-success span:nth-child(1) { top: 18%; left: 18%; }
+    .login-mascot-success span:nth-child(2) { top: 12%; right: 20%; animation-delay: .08s; }
+    .login-mascot-success span:nth-child(3) { top: 36%; right: 14%; animation-delay: .14s; }
+    .login-mascot.is-shake { animation: loginShake .42s ease; }
+    @keyframes loginMascotBreathe { 0%, 100% { transform: translate3d(-50%, 0, 0) scale(1); } 50% { transform: translate3d(-50%, -3px, 0) scale(1.006); } }
+    @keyframes loginMascotThink { 0%, 100% { transform: translate3d(-50%, 0, 0) rotate(0); } 50% { transform: translate3d(-50%, -3px, 0) rotate(-.8deg); } }
+    @keyframes loginMascotCover { 0%, 100% { transform: translate3d(-50%, 0, 0) scale(1); } 48% { transform: translate3d(-50%, 2px, 0) scale(.994); } }
+    @keyframes loginMascotPeek { 0%, 100% { transform: translate3d(-50%, 0, 0) rotate(0); } 35% { transform: translate3d(-50%, -2px, 0) rotate(.6deg); } 55% { transform: translate3d(-50%, -2px, 0) rotate(-.25deg); } }
+    @keyframes loginMascotSuccess { 0% { transform: translate3d(-50%, 8px, 0) scale(.96); } 100% { transform: translate3d(-50%, -4px, 0) scale(1.02); } }
+    @keyframes loginMascotTwinkle { 0%, 100% { opacity: .28; transform: scale(.82); } 50% { opacity: 1; transform: scale(1.08); } }
+    @keyframes loginMascotBurst { 0% { opacity: 0; transform: translate3d(0, 8px, 0) scale(.6); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate3d(0, -16px, 0) scale(1.1); } }
     .login-form-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
     .login-card { position: relative; width: 100%; max-width: 28rem; border-radius: 1.5rem; background: rgba(255,255,255,.92); border: 1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 18px 40px rgba(15,23,42,.08); padding: 1.35rem 1.25rem 1.4rem; opacity: 0; transform: translate3d(0, 18px, 0); }
     .login-page.is-enter .login-card { animation: loginCard .78s .22s cubic-bezier(.22,.8,.28,1) forwards; }
@@ -183,9 +226,15 @@
     }
     @media (prefers-reduced-motion: reduce) {
       .login-page.is-enter .login-silk, .login-page.is-enter .login-card, .login-page.is-enter .login-brand, .login-page.is-enter .login-copy, .login-page.is-enter .login-card:before,
-      .login-badge, .login-ring, .login-stream, .login-orbit, .login-bar, .login-shake, .login-wave { animation: none !important; }
+      .login-badge, .login-ring, .login-stream, .login-orbit, .login-bar, .login-shake, .login-wave,
+      .login-mascot-img, .login-mascot-spark, .login-mascot-success span, .login-mascot.is-shake { animation: none !important; }
       .login-silk, .login-card, .login-brand, .login-copy { opacity: 1; transform: none; }
-      .login-silk-user, .login-silk-admin, .login-scene, .login-toggle-pill, .login-copy-user, .login-copy-admin, .login-cta-stack span, .login-kicker, .login-submit { transition: none !important; }
+      .login-silk-user, .login-silk-admin, .login-scene, .login-toggle-pill, .login-copy-user, .login-copy-admin, .login-cta-stack span, .login-kicker, .login-submit, .login-mascot-img { transition: none !important; }
+      .login-mascot[data-mode="idle"] .login-mascot-idle,
+      .login-mascot[data-mode="thinking"] .login-mascot-thinking,
+      .login-mascot[data-mode="covering"] .login-mascot-covering,
+      .login-mascot[data-mode="peeking"] .login-mascot-peeking,
+      .login-mascot[data-mode="success"] .login-mascot-idle { transform: translate3d(-50%, 0, 0) scale(1); }
     }
   </style>
 </head>
@@ -317,6 +366,9 @@ let achieverRows = [];
 let loginMode = 'user';
 let loginAttempt = false;
 let loginPageReady = false;
+let loginFocusedField = null;
+let loginPassVisible = false;
+let loginMascotMood = 'idle';
 let userQuery = '';
 let userStatus = '';
 let userRole = '';
@@ -489,23 +541,101 @@ function loginSceneHtml() {
       <span class="login-badge" style="left:16%;bottom:10%;animation-delay:1.6s">Lead Pool</span>
     </div>`;
 }
+function loginMascotHtml(compact) {
+  const pose = (name) => `
+    <picture>
+      <source srcset="assets/login/girl-${name}.webp" type="image/webp">
+      <img class="login-mascot-img login-mascot-${name}" src="assets/login/girl-${name}.png" alt="">
+    </picture>`;
+  return `
+    <div class="login-mascot ${compact ? 'is-compact' : ''}" data-mode="idle" aria-hidden="true">
+      <div class="login-mascot-stage">
+        <span class="login-mascot-spark login-mascot-spark-a">✦</span>
+        <span class="login-mascot-spark login-mascot-spark-b">✧</span>
+        <div class="login-mascot-note" hidden></div>
+        <div class="login-mascot-figure">
+          ${pose('idle')}${pose('thinking')}${pose('covering')}${pose('peeking')}
+          <span class="login-mascot-shadow"></span>
+        </div>
+        <div class="login-mascot-success" hidden><span>✦</span><span>✧</span><span>✦</span></div>
+      </div>
+    </div>`;
+}
+function currentLoginMascotMode() {
+  if (loginMascotMood === 'success') return 'success';
+  if (loginPassVisible) return 'peeking';
+  if (loginFocusedField === 'password') return 'covering';
+  if (loginFocusedField === 'username' || loginMascotMood === 'loading') return 'thinking';
+  return 'idle';
+}
+function syncLoginMascot() {
+  const mode = currentLoginMascotMode();
+  const note = mode === 'covering' ? 'Password stays hidden'
+    : mode === 'peeking' ? 'Password is visible'
+    : mode === 'thinking' ? 'Checking your sign-in'
+    : mode === 'success' ? 'Welcome back'
+    : '';
+  document.querySelectorAll('.login-mascot').forEach((el) => {
+    el.dataset.mode = mode;
+    const bubble = el.querySelector('.login-mascot-note');
+    const success = el.querySelector('.login-mascot-success');
+    if (bubble) {
+      bubble.hidden = !note;
+      bubble.textContent = note;
+    }
+    if (success) success.hidden = mode !== 'success';
+  });
+}
+function bindLoginMascot() {
+  const form = $('login-form');
+  const user = $('login-user');
+  const pass = $('login-pass');
+  const wrap = $('login-pass-wrap');
+  if (!form || !user || !pass) return;
+  const fieldFromTarget = (target) => {
+    if (target === user) return 'username';
+    if (target === pass || wrap?.contains(target)) return 'password';
+    return null;
+  };
+  form.addEventListener('focusin', (event) => {
+    const field = fieldFromTarget(event.target);
+    if (!field) return;
+    loginFocusedField = field;
+    syncLoginMascot();
+  });
+  form.addEventListener('focusout', () => {
+    window.setTimeout(() => {
+      loginFocusedField = fieldFromTarget(document.activeElement);
+      syncLoginMascot();
+    }, 0);
+  });
+  syncLoginMascot();
+}
 function setLoginSubmitState(state) {
   const btn = $('login-btn');
   const spin = $('login-spin');
   const check = $('login-check');
   const label = $('login-label');
+  loginMascotMood = state === 'loading' || state === 'success' ? state : 'idle';
   if (!btn) return;
   btn.disabled = state !== 'idle';
   spin?.classList.toggle('hidden', state !== 'loading');
   check?.classList.toggle('hidden', state !== 'success');
   if (label) label.classList.toggle('hidden', state !== 'idle');
+  syncLoginMascot();
 }
 function shakeLoginCard() {
-  const card = $('login-card');
-  if (!card) return;
-  card.classList.remove('login-shake');
-  void card.offsetWidth;
-  card.classList.add('login-shake');
+  const card = document.querySelector('.login-card');
+  if (card) {
+    card.classList.remove('login-shake');
+    void card.offsetWidth;
+    card.classList.add('login-shake');
+  }
+  document.querySelectorAll('.login-mascot').forEach((el) => {
+    el.classList.remove('is-shake');
+    void el.offsetWidth;
+    el.classList.add('is-shake');
+  });
 }
 function showLoginError(message) {
   const err = $('login-error');
@@ -520,6 +650,9 @@ function loginView(errorText) {
   const remembered = localStorage.getItem(REMEMBER_KEY) || '';
   const playEntrance = !errorText;
   loginPageReady = true;
+  loginFocusedField = null;
+  loginPassVisible = false;
+  loginMascotMood = 'idle';
   root.innerHTML = `
     <div class="login-page ${playEntrance ? 'is-enter' : 'is-settled'}" data-role="${loginMode === 'admin' ? 'admin' : 'user'}">
       <div class="login-silk login-silk-user"></div>
@@ -535,7 +668,7 @@ function loginView(errorText) {
               <div class="text-3xl font-extrabold leading-none mt-1">Future Shield</div>
             </div>
           </div>
-          <div class="relative grid grid-cols-[minmax(0,1fr)_16rem] gap-6 items-center min-h-[22rem]">
+          <div class="relative grid grid-cols-[minmax(0,1fr)_18.5rem] gap-6 items-center min-h-[22rem]">
             <div class="login-copy relative z-10 max-w-md">
               <div class="gold-line mb-6"></div>
               <div class="login-copy-stack">
@@ -549,17 +682,15 @@ function loginView(errorText) {
                 </div>
               </div>
             </div>
-            <div class="relative h-[18rem] rounded-[1.5rem] border border-white/70 bg-white/40 overflow-hidden">
-              ${loginSceneHtml()}
-            </div>
+            ${loginMascotHtml(false)}
           </div>
           <div class="login-copy text-xs tracking-[0.22em] text-slate-500">SECURE · PRECISE · ACCOUNTABLE</div>
         </aside>
         <section class="login-form-wrap">
           <div class="w-full max-w-md">
             <div class="login-mobile-strip lg:hidden">
-              ${loginSceneHtml()}
-              <div class="relative z-10 h-full px-4 flex items-center gap-3">
+              ${loginMascotHtml(true)}
+              <div class="relative z-10 px-4 pb-3 flex items-center gap-3">
                 <div class="h-11 w-11 rounded-2xl text-white flex items-center justify-center" style="background:var(--login-accent);color:#fff">
                   ${shieldMarkHtml()}
                 </div>
@@ -590,7 +721,7 @@ function loginView(errorText) {
               <label class="block text-sm font-medium text-slate-700 mb-1">Username</label>
               <input id="login-user" value="${esc(remembered)}" autocomplete="username" class="premium-input w-full rounded-xl px-3 py-3 text-base mb-3" placeholder="Username or email">
               <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
-              <div class="relative mb-3">
+              <div class="relative mb-3" id="login-pass-wrap">
                 <input id="login-pass" type="password" autocomplete="current-password" class="premium-input w-full rounded-xl px-3 py-3 pr-12 text-base" placeholder="Enter password">
                 <button type="button" id="toggle-pass" class="absolute inset-y-0 right-0 px-3 text-slate-500" aria-label="Show password"><i data-lucide="eye" class="w-5 h-5"></i></button>
               </div>
@@ -620,14 +751,19 @@ function loginView(errorText) {
       }
     }, 1100);
   }
+  bindLoginMascot();
   if (errorText) shakeLoginCard();
   const pass = $('login-pass');
   $('toggle-pass').onclick = () => {
     const show = pass.type === 'password';
     pass.type = show ? 'text' : 'password';
+    loginPassVisible = show;
+    loginFocusedField = 'password';
     $('toggle-pass').setAttribute('aria-label', show ? 'Hide password' : 'Show password');
     $('toggle-pass').innerHTML = `<i data-lucide="${show ? 'eye-off' : 'eye'}" class="w-5 h-5"></i>`;
     icons();
+    pass.focus();
+    syncLoginMascot();
   };
   $('login-form').onsubmit = async (e) => {
     e.preventDefault();
