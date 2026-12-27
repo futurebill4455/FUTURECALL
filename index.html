@@ -240,6 +240,64 @@
       .login-stage .login-copy-stack { min-height: 3.2rem; }
       .login-stage h1 { font-size: 2.35rem; }
     }
+    .app-header-mobile { display: none; }
+    @media (max-width: 767px) {
+      html, body, #root { overflow-x: hidden; max-width: 100%; }
+      input, select, textarea, .field, .premium-input { font-size: 16px !important; }
+      .btn-primary, .btn-ghost, .tab-chip, .login-toggle button, .login-submit, #toggle-pass { min-height: 44px; }
+      .tab-chip { padding: 0.55rem 0.95rem; }
+      .login-page, .login-layout, .login-form-wrap, .login-card { max-width: 100%; overflow-x: hidden; }
+      .login-form-wrap { padding: 0.65rem 0.75rem 1rem; }
+      .login-mobile-stage { min-height: 8.35rem; height: clamp(8.15rem, 27vw, 10.15rem); margin: 0 0 0.5rem; border-radius: 1.15rem; }
+      .login-mobile-stage .character-stage { padding-top: 1.85rem; }
+      .login-mobile-stage .character-image { width: min(9.4rem, 41vw); max-height: calc(100% - 1.55rem); }
+      .login-mobile-copy { margin: 0 0 0.45rem; }
+      .login-mobile-copy .login-ready { font-size: 1.02rem; }
+      .login-mobile-copy .login-copy-stack { min-height: 1.35rem; }
+      .login-mobile-copy .login-quotes { min-height: 2.55rem; margin: 0.28rem 0 0; }
+      .login-mobile-copy .login-quote { font-size: 0.78rem; line-height: 1.35; white-space: normal; }
+      .login-card { padding: 0.95rem 0.9rem 1.05rem; border-radius: 1.2rem; }
+      .login-brand { margin-bottom: 0.7rem !important; }
+      .login-brand .text-3xl { font-size: 1.42rem; }
+      .login-toggle { margin-bottom: 0.75rem; }
+      .thought-bubble, .secret-note { max-width: calc(100% - 1rem); font-size: 0.68rem; }
+      .app-header-wide { display: none !important; }
+      .app-header-mobile { display: flex !important; align-items: center; gap: 0.65rem; min-height: 3.25rem; }
+      .app-header-mobile .brand-mark { width: 2.35rem; height: 2.35rem; flex-shrink: 0; }
+      .mobile-header-copy { min-width: 0; flex: 1; }
+      .mobile-header-name { font-size: 0.92rem; font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .mobile-header-sub { margin-top: 0.1rem; font-size: 0.68rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .mobile-alert-pill { flex-shrink: 0; min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; padding: 0 0.7rem; font-size: 0.7rem; font-weight: 800; background: #eef2f7; color: #475569; }
+      .mobile-alert-pill.is-warn { background: #fff7ed; color: #c2410c; }
+      .mobile-alert-pill.is-hot { background: #fff1f2; color: #be123c; }
+      .mobile-profile-btn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; }
+      .idle-banner-inner { display: flex; flex-direction: column; align-items: stretch; gap: 0.65rem; }
+      .idle-banner-resume { margin-left: 0 !important; min-height: 44px; width: 100%; border: 0; border-radius: 0.8rem; background: rgba(255,255,255,.16); color: #fff; font-weight: 800; text-decoration: none; }
+      .manager-alert-card { overflow: hidden; }
+      .manager-alert-row { display: flex; flex-direction: column; align-items: stretch; gap: 0.65rem; }
+      .manager-alert-copy { min-width: 0; overflow-wrap: anywhere; }
+      .manager-alert-ack { min-height: 44px; width: 100%; }
+      .excel-wrap, .table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      .excel-grid th, .excel-grid td { white-space: nowrap; }
+      .excel-grid .excel-col-name { position: sticky; left: 0; z-index: 5; background: #fff; box-shadow: 1px 0 0 #cbd5e1; min-width: 8.2rem; }
+      .excel-grid thead .excel-col-name { background: #e8eef6; z-index: 7; }
+      .excel-grid thead tr.excel-filters .excel-col-name { background: #f8fafc; }
+      .excel-grid tbody tr:hover .excel-col-name { background: #f8fafc; }
+      .excel-grid tbody tr.row-not-connected .excel-col-name { background: #fef2f2; }
+      .excel-grid tbody tr.row-self-added .excel-col-name { background: #ecfdf5; }
+      .excel-grid tbody tr.row-not-connected.row-self-added .excel-col-name { background: #ecfdf5; }
+      .excel-col-lock { min-width: 6.6rem; }
+      .excel-grid thead tr.excel-filters input, .excel-grid thead tr.excel-filters select { min-height: 36px; padding: 0.35rem 0.4rem; }
+      .data-table { min-width: 42rem; }
+      .data-table th:first-child, .data-table td:first-child { position: sticky; left: 0; z-index: 2; background: #fff; }
+      .data-table th:first-child { background: #F8FAFC; }
+      nav.lg\:hidden button { min-height: 44px; padding-top: 0.45rem; padding-bottom: 0.45rem; }
+      .page-title { font-size: 1.35rem; }
+    }
+    @media (max-width: 767px) and (max-height: 740px) {
+      .login-mobile-stage { min-height: 7.25rem; height: 7.25rem; }
+      .login-mobile-copy .login-quotes { min-height: 2.25rem; }
+    }
     @media (prefers-reduced-motion: reduce) {
       .login-page.is-enter .login-silk, .login-page.is-enter .login-card, .login-page.is-enter .login-brand, .login-page.is-enter .login-copy, .login-page.is-enter .login-card:before,
       .login-badge, .login-ring, .login-stream, .login-orbit, .login-bar, .login-shake, .login-wave,
@@ -1085,19 +1143,21 @@ function excelMatch(l) {
 function excelLeadTable(rows, opts = {}) {
   const showCheck = !!opts.check;
   const actions = !!opts.actions;
+  const nameStick = showCheck && opts.serial ? 'excel-stick excel-col-c excel-col-name' : (showCheck || opts.serial) ? 'excel-stick excel-col-b excel-col-name' : 'excel-stick excel-col-a excel-col-name';
+  const serialStick = showCheck ? 'excel-stick excel-col-b' : 'excel-stick excel-col-a';
   return `<div class="excel-wrap">
     <table class="excel-grid">
       <thead>
         <tr>
-          ${showCheck ? '<th></th>' : ''}
-          ${opts.serial ? '<th>#</th>' : ''}
-          <th>Customer Name</th><th>Phone</th><th>Place</th><th>Product</th><th>Call Date</th><th>Follow-up Date</th><th>Follow-up Remark</th><th>Assigned Telecaller</th><th>Status</th><th>Lead Lock / Owner Code</th>
+          ${showCheck ? '<th class="excel-stick excel-col-a"></th>' : ''}
+          ${opts.serial ? `<th class="${serialStick}">#</th>` : ''}
+          <th class="${nameStick}">Customer Name</th><th>Phone</th><th>Place</th><th>Product</th><th>Call Date</th><th>Follow-up Date</th><th>Follow-up Remark</th><th>Assigned Telecaller</th><th>Status</th><th class="excel-col-lock">Lead Lock / Owner Code</th>
           ${actions ? '<th></th>' : ''}
         </tr>
         <tr class="excel-filters">
-          ${showCheck ? '<th></th>' : ''}
-          ${opts.serial ? '<th></th>' : ''}
-          <th><input value="${esc(excelFilters.name || '')}" oninput="setExcelFilter('name', this.value)"></th>
+          ${showCheck ? '<th class="excel-stick excel-col-a"></th>' : ''}
+          ${opts.serial ? `<th class="${serialStick}"></th>` : ''}
+          <th class="${nameStick}"><input value="${esc(excelFilters.name || '')}" oninput="setExcelFilter('name', this.value)"></th>
           <th><input value="${esc(excelFilters.phone || '')}" oninput="setExcelFilter('phone', this.value)"></th>
           <th><input value="${esc(excelFilters.place || '')}" oninput="setExcelFilter('place', this.value)"></th>
           <th><input value="${esc(excelFilters.product || '')}" oninput="setExcelFilter('product', this.value)"></th>
@@ -1106,15 +1166,15 @@ function excelLeadTable(rows, opts = {}) {
           <th><input value="${esc(excelFilters.remark || '')}" oninput="setExcelFilter('remark', this.value)"></th>
           <th><input value="${esc(excelFilters.caller || '')}" oninput="setExcelFilter('caller', this.value)"></th>
           <th><select onchange="setExcelFilter('status', this.value)"><option value="">All</option>${STATUS.map((s) => `<option value="${esc(s)}" ${excelFilters.status === s ? 'selected' : ''}>${esc(statusLabel(s))}</option>`).join('')}</select></th>
-          <th><input value="${esc(excelFilters.lock || '')}" oninput="setExcelFilter('lock', this.value)"></th>
+          <th class="excel-col-lock"><input value="${esc(excelFilters.lock || '')}" oninput="setExcelFilter('lock', this.value)"></th>
           ${actions ? '<th></th>' : ''}
         </tr>
       </thead>
       <tbody>
         ${rows.map((l) => `<tr class="${isNotConnected(l) ? 'row-not-connected' : ''} ${isSelfAdded(l) ? 'row-self-added' : ''}" onclick="${opts.onRow ? opts.onRow + '(' + l.id + ')' : ''}">
-          ${showCheck ? `<td onclick="event.stopPropagation()"><input type="checkbox" class="h-4 w-4" ${poolSelected.has(l.id) ? 'checked' : ''} onchange="togglePoolSelect(${l.id}, this.checked)"></td>` : ''}
-          ${opts.serial ? `<td class="font-semibold text-brand">#${esc(l.pool_serial || '—')}</td>` : ''}
-          <td class="font-medium">${esc(l.name || '—')}${isSelfAdded(l) ? ' <span class="rounded-full bg-emerald-100 text-emerald-800 px-1.5 py-0.5 text-[10px] font-semibold">Self-added</span>' : ''}</td>
+          ${showCheck ? `<td class="excel-stick excel-col-a" onclick="event.stopPropagation()"><input type="checkbox" class="h-4 w-4" ${poolSelected.has(l.id) ? 'checked' : ''} onchange="togglePoolSelect(${l.id}, this.checked)"></td>` : ''}
+          ${opts.serial ? `<td class="${serialStick} font-semibold text-brand">#${esc(l.pool_serial || '—')}</td>` : ''}
+          <td class="${nameStick} font-medium">${esc(l.name || '—')}${isSelfAdded(l) ? ' <span class="rounded-full bg-emerald-100 text-emerald-800 px-1.5 py-0.5 text-[10px] font-semibold">Self-added</span>' : ''}</td>
           <td>${esc(l.phone)}</td>
           <td>${esc(l.place || '—')}</td>
           <td>${esc(l.product || '—')}</td>
@@ -1123,7 +1183,7 @@ function excelLeadTable(rows, opts = {}) {
           <td>${esc(l.remarks || '—')}</td>
           <td>${esc(l.assigned_to ? userName(l.assigned_to) : 'Unassigned')}</td>
           <td><span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${BADGE[l.status] || BADGE.New}">${esc(statusLabel(l.status))}</span></td>
-          <td class="font-semibold">${esc(l.owner_lock_code || '—')}</td>
+          <td class="excel-col-lock font-semibold">${esc(l.owner_lock_code || '—')}</td>
           ${actions ? `<td class="whitespace-nowrap" onclick="event.stopPropagation()">${opts.actionHtml ? opts.actionHtml(l) : ''}</td>` : ''}
         </tr>`).join('') || `<tr><td colspan="12" class="text-slate-500">No leads match this view.</td></tr>`}
       </tbody>
@@ -1187,10 +1247,29 @@ function excessBreakSeconds() {
   return Math.max(0, breakSecondsNow() - allowedBreakMinutes() * 60);
 }
 
+function mobileAlertCount() {
+  if (!me) return 0;
+  if (me.role === 'admin') return managerAlerts.filter((a) => !a.acknowledged).length;
+  const rec = attendance.find((a) => a.user_id === me.id && a.work_date === todayStr()) || attendance.find((a) => a.work_date === todayStr());
+  return Number(rec?.idle_strike_count ?? rec?.idle_warnings ?? 0);
+}
+function mobileAlertLabel() {
+  const n = mobileAlertCount();
+  if (me?.role === 'admin') return n ? n + ' alert' + (n === 1 ? '' : 's') : 'Clear';
+  return 'Strike ' + n;
+}
+function syncMobileAlertPill() {
+  const el = $('mobile-alert-pill');
+  if (!el || !me) return;
+  const n = mobileAlertCount();
+  el.textContent = mobileAlertLabel();
+  el.className = 'mobile-alert-pill' + (n >= 3 || (me.role === 'admin' && n) ? ' is-hot' : n ? ' is-warn' : '');
+}
 function renderShell() {
   const items = navItems();
   const online = presenceOnline();
   const mobileItems = me.role === 'admin' ? items : [...items, ['logout', 'Logout', 'log-out']];
+  const alertN = mobileAlertCount();
   root.innerHTML = `
     <div class="min-h-screen lg:flex bg-canvas">
       <aside class="hidden lg:flex lg:flex-col ${sidebarOpen ? 'w-64' : 'w-20'} bg-white border-r border-slate-200 sticky top-0 h-screen p-3">
@@ -1207,7 +1286,7 @@ function renderShell() {
       <div class="flex-1 min-w-0">
         <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
           <div class="px-3 sm:px-5 py-3">
-            <div class="flex items-center gap-3">
+            <div class="app-header-wide flex items-center gap-3">
               <div class="min-w-0 flex-1">
                 <div class="font-extrabold leading-tight truncate">${esc(pageTitle())}</div>
                 <div class="mt-1 flex flex-wrap items-center gap-2">
@@ -1229,9 +1308,18 @@ function renderShell() {
                 ${me.role === 'admin' ? `<button onclick="logout()" class="lg:hidden rounded-xl bg-brand text-white px-3 py-2 text-sm font-medium">Logout</button>` : ''}
               </div>
             </div>
+            <div class="app-header-mobile">
+              ${brandMarkHtml('h-10 w-10')}
+              <div class="mobile-header-copy">
+                <div class="mobile-header-name">${esc(companyLabel())}</div>
+                <div class="mobile-header-sub">${esc(pageTitle())}</div>
+              </div>
+              <span id="mobile-alert-pill" class="mobile-alert-pill${alertN >= 3 || (me.role === 'admin' && alertN) ? ' is-hot' : alertN ? ' is-warn' : ''}">${esc(mobileAlertLabel())}</span>
+              <button onclick="setView('profile')" class="mobile-profile-btn" title="Profile and password">${avatarHtml(me)}</button>
+            </div>
           </div>
         </header>
-        ${me.role === 'admin' && managerAlerts.some((a) => !a.acknowledged) ? `<div class="mx-3 sm:mx-5 mt-3 rounded-2xl bg-rose-600 text-white px-4 py-3 text-sm font-medium">${managerAlerts.filter((a) => !a.acknowledged).map((a) => `<div class="flex flex-wrap items-center gap-2 justify-between"><div><b>Manager Alert</b> · ${esc(a.title)} · ${esc(a.detail)}</div><button onclick="ackManagerAlert(${a.id})" class="rounded-xl bg-white text-rose-700 px-3 py-1.5 text-xs font-semibold">Acknowledge</button></div>`).join('')}</div>` : ''}
+        ${me.role === 'admin' && managerAlerts.some((a) => !a.acknowledged) ? `<div class="manager-alert-card mx-3 sm:mx-5 mt-3 rounded-2xl bg-rose-600 text-white px-4 py-3 text-sm font-medium">${managerAlerts.filter((a) => !a.acknowledged).map((a) => `<div class="manager-alert-row flex flex-wrap items-center gap-2 justify-between"><div class="manager-alert-copy"><b>Manager Alert</b> · ${esc(a.title)} · ${esc(a.detail)}</div><button onclick="ackManagerAlert(${a.id})" class="manager-alert-ack rounded-xl bg-white text-rose-700 px-3 py-1.5 text-xs font-semibold">Acknowledge</button></div>`).join('')}</div>` : ''}
         <main id="main" class="px-3 sm:px-5 py-5 safe-bottom lg:pb-8"></main>
       </div>
     </div>
@@ -1285,6 +1373,7 @@ async function hydrateSecondary() {
       await Promise.all(jobs);
       if (seq !== loadSeq) return;
       if (['history', 'team', 'reports', 'attendance', 'dashboard', 'leads'].includes(view)) renderMain();
+      syncMobileAlertPill();
       if (me.role === 'admin' && managerAlerts.some((a) => !a.acknowledged)) renderShell();
     } finally {
       hydratePromise = null;
@@ -1335,6 +1424,7 @@ async function load() {
   if (seq !== loadSeq) return;
   loading = false;
   renderMain();
+  syncMobileAlertPill();
   hydrateSecondary();
 }
 
@@ -2821,7 +2911,7 @@ async function showIdleWarning() {
       ? 'Strike 2: you went idle again during working hours. Please resume calling now.'
       : 'Strike 1: you have been inactive during working hours. Please resume calling!';
   idleBanner.className = 'fixed z-[85] inset-x-0 top-0 ' + tone + ' text-white px-4 py-3 text-sm font-medium shadow';
-  idleBanner.innerHTML = `${title}. ${copy} <button onclick="resumeWorking()" class="ml-3 underline">Resume Working</button>`;
+  idleBanner.innerHTML = `<div class="idle-banner-inner">${title}. ${copy} <button onclick="resumeWorking()" class="idle-banner-resume ml-3 underline">Resume Working</button></div>`;
   idleBanner.classList.remove('hidden');
   openModal(`<div class="p-5"><div class="rounded-xl ${strike >= 3 ? 'bg-rose-50 text-rose-900 ring-rose-200' : 'bg-amber-50 text-amber-900 ring-amber-200'} p-4 ring-1"><h2 class="font-semibold">${title}</h2><p class="mt-2 text-sm">${copy}</p></div><button onclick="resumeWorking()" class="btn-primary mt-4 w-full">Resume Working</button></div>`);
 }
@@ -2836,6 +2926,7 @@ async function resumeWorking() {
   await db.from('activity_logs').insert({ user_id: me.id, kind: 'resume', detail: 'Resumed working' });
   toast('Welcome back. Keep calling.', 'success');
   renderShell();
+  syncMobileAlertPill();
 }
 function checkIdle() {
   const pill = $('hours-pill');
