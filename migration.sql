@@ -781,3 +781,1127 @@ begin
   end;
 end
 $$;
+
+-- =============================================================================
+-- QUP: Quarterly Target & Incentive Slabs. Safe to re-run. No drops of tables.
+-- =============================================================================
+
+alter table crm_settings add column if not exists qup_q1_start_month int not null default 1;
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'crm_settings_qup_q1_start_month_check'
+      and conrelid = 'public.crm_settings'::regclass
+  ) then
+    alter table crm_settings
+      add constraint crm_settings_qup_q1_start_month_check
+      check (qup_q1_start_month in (1, 4));
+  end if;
+end
+$$;
+
+alter table leads add column if not exists sold_at timestamptz;
+update leads
+  set sold_at = coalesce(last_called, created_at, now())
+  where status = 'Closed - Sold' and sold_at is null;
+create index if not exists leads_assigned_sold_at_idx
+  on leads (assigned_to, sold_at)
+  where status = 'Closed - Sold';
+
+create table if not exists qup_quarter_targets (
+  user_id uuid not null references profiles(id) on delete cascade,
+  year int not null check (year between 2020 and 2100),
+  quarter int not null check (quarter between 1 and 4),
+  quarterly_target numeric(14,2) not null default 0 check (quarterly_target >= 0),
+  override boolean not null default false,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references profiles(id) on delete set null,
+  primary key (user_id, year, quarter)
+);
+create index if not exists qup_quarter_targets_period_idx
+  on qup_quarter_targets (year, quarter);
+create index if not exists qup_quarter_targets_updated_by_idx
+  on qup_quarter_targets (updated_by);
+
+create table if not exists qup_slabs (
+  id bigint generated always as identity primary key,
+  year int not null check (year between 2020 and 2100),
+  quarter int not null check (quarter between 1 and 4),
+  threshold_percent numeric(8,2) not null check (threshold_percent > 0),
+  incentive_percent numeric(8,2) not null check (incentive_percent >= 0),
+  label text not null,
+  sort_order int not null default 0,
+  unique (year, quarter, threshold_percent)
+);
+create index if not exists qup_slabs_period_idx on qup_slabs (year, quarter, threshold_percent);
+
+create table if not exists qup_audit (
+  id bigint generated always as identity primary key,
+  actor uuid references profiles(id) on delete set null,
+  kind text not null,
+  year int,
+  quarter int,
+  user_id uuid references profiles(id) on delete set null,
+  detail jsonb not null default '{}'::jsonb,
+  at timestamptz not null default now()
+);
+create index if not exists qup_audit_period_idx on qup_audit (year, quarter, at desc);
+create index if not exists qup_audit_user_idx on qup_audit (user_id, at desc);
+create index if not exists qup_audit_actor_idx on qup_audit (actor);
+
+alter table qup_quarter_targets enable row level security;
+alter table qup_slabs enable row level security;
+alter table qup_audit enable row level security;
+
+drop policy if exists qup_targets_read on qup_quarter_targets;
+create policy qup_targets_read on qup_quarter_targets
+  for select to authenticated
+  using ((select is_admin()) or (user_id = (select auth.uid()) and (select is_active())));
+
+drop policy if exists qup_targets_admin on qup_quarter_targets;
+create policy qup_targets_admin on qup_quarter_targets
+  for all to authenticated
+  using ((select is_admin()))
+  with check ((select is_admin()));
+
+drop policy if exists qup_slabs_read on qup_slabs;
+create policy qup_slabs_read on qup_slabs
+  for select to authenticated
+  using ((select is_active()));
+
+drop policy if exists qup_slabs_admin on qup_slabs;
+create policy qup_slabs_admin on qup_slabs
+  for all to authenticated
+  using ((select is_admin()))
+  with check ((select is_admin()));
+
+drop policy if exists qup_audit_admin_read on qup_audit;
+create policy qup_audit_admin_read on qup_audit
+  for select to authenticated
+  using ((select is_admin()));
+
+drop policy if exists qup_audit_admin_insert on qup_audit;
+create policy qup_audit_admin_insert on qup_audit
+  for insert to authenticated
+  with check ((select is_admin()));
+
+grant select, insert, update, delete on table qup_quarter_targets to authenticated;
+grant select, insert, update, delete on table qup_slabs to authenticated;
+grant select, insert on table qup_audit to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
+grant select, insert, update, delete on table qup_quarter_targets to service_role;
+grant select, insert, update, delete on table qup_slabs to service_role;
+grant select, insert, update, delete on table qup_audit to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
+create or replace function qup_q1_start_month()
+returns int
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  select case
+    when coalesce((select qup_q1_start_month from crm_settings where id = 1), 1) = 4 then 4
+    else 1
+  end
+$$;
+
+create or replace function qup_month_starts(p_year int, p_quarter int)
+returns date[]
+language plpgsql
+stable
+security invoker
+set search_path = public
+as $$
+declare
+  start_month int;
+  months date[] := '{}';
+  i int;
+  abs_month int;
+  y int;
+  m int;
+begin
+  if p_year is null or p_quarter is null or p_quarter < 1 or p_quarter > 4 then
+    raise exception 'Choose a valid quarter';
+  end if;
+  start_month := qup_q1_start_month() + ((p_quarter - 1) * 3);
+  for i in 0..2 loop
+    abs_month := start_month + i;
+    y := p_year + ((abs_month - 1) / 12);
+    m := ((abs_month - 1) % 12) + 1;
+    months := months || make_date(y, m, 1);
+  end loop;
+  return months;
+end
+$$;
+
+create or replace function qup_current_period()
+returns table(year int, quarter int)
+language plpgsql
+stable
+security invoker
+set search_path = public
+as $$
+declare
+  today date := ist_today();
+  start_month int := qup_q1_start_month();
+  shifted int;
+begin
+  shifted := extract(month from today)::int - start_month;
+  if shifted < 0 then
+    year := extract(year from today)::int - 1;
+    shifted := shifted + 12;
+  else
+    year := extract(year from today)::int;
+  end if;
+  quarter := (shifted / 3) + 1;
+  return next;
+end
+$$;
+
+create or replace function qup_default_slabs()
+returns table(threshold_percent numeric, incentive_percent numeric, label text, sort_order int)
+language sql
+immutable
+as $$
+  values
+    (100::numeric, 5::numeric, '100%', 1),
+    (120::numeric, 8::numeric, '120%', 2),
+    (140::numeric, 12::numeric, '140%', 3)
+$$;
+
+drop function if exists log_call(bigint, text, date, numeric, text, time, text, text);
+create function log_call(
+  p_lead bigint,
+  p_status text,
+  p_follow date,
+  p_premium numeric,
+  p_remarks text,
+  p_follow_time time default null,
+  p_plan text default null,
+  p_skip_reason text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  lead_row leads%rowtype;
+  allowed text[] := array[
+    'New','No Answer','Busy','Interested','Follow Up',
+    'Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call'
+  ];
+begin
+  if uid is null or not is_active() then
+    raise exception 'Not allowed';
+  end if;
+  if p_status is null or not (p_status = any(allowed)) then
+    raise exception 'Choose a valid outcome';
+  end if;
+  if p_status = 'Follow Up' and p_follow is null then
+    raise exception 'Choose a follow-up date';
+  end if;
+  if p_status = 'Closed - Sold' and coalesce(p_premium, 0) < 0 then
+    raise exception 'Premium cannot be negative';
+  end if;
+
+  select * into lead_row from leads where id = p_lead;
+  if not found then
+    raise exception 'Not your lead';
+  end if;
+  if lead_row.assigned_to is distinct from uid then
+    raise exception 'Not your lead';
+  end if;
+  if lead_row.status = 'Do Not Call' then
+    raise exception 'Do Not Call leads cannot be called again';
+  end if;
+  if not is_admin() and not in_calling_hours() then
+    raise exception 'Calling is allowed only during working hours';
+  end if;
+
+  update leads set
+    status = p_status,
+    follow_up = p_follow,
+    follow_up_time = p_follow_time,
+    premium = coalesce(p_premium, 0),
+    remarks = p_remarks,
+    plan_name = coalesce(nullif(p_plan, ''), plan_name),
+    skip_reason = p_skip_reason,
+    lost_reason = case
+      when p_status in ('Closed - Not Interested', 'Wrong Number', 'Do Not Call') then coalesce(nullif(p_remarks, ''), lost_reason)
+      else lost_reason
+    end,
+    last_called = now(),
+    sold_at = case
+      when p_status = 'Closed - Sold' and lead_row.status is distinct from 'Closed - Sold' then now()
+      when p_status = 'Closed - Sold' then coalesce(lead_row.sold_at, now())
+      else null
+    end
+  where id = p_lead
+    and assigned_to = uid;
+
+  if not found then
+    raise exception 'Not your lead';
+  end if;
+
+  insert into calls (lead_id, caller, status, remarks, follow_up_time, plan_name, skip_reason)
+  values (p_lead, uid, p_status, p_remarks, p_follow_time, p_plan, p_skip_reason);
+
+  if p_status = 'Do Not Call' then
+    insert into dnc_phones (phone, lead_id, reason)
+    values (lead_row.phone, p_lead, coalesce(nullif(p_remarks, ''), 'Do Not Call'))
+    on conflict (phone) do update
+      set lead_id = excluded.lead_id,
+          reason = excluded.reason;
+  end if;
+end
+$$;
+
+revoke execute on function log_call(bigint, text, date, numeric, text, time, text, text) from public, anon;
+grant execute on function log_call(bigint, text, date, numeric, text, time, text, text) to authenticated;
+grant execute on function log_call(bigint, text, date, numeric, text, time, text, text) to service_role;
+
+create or replace function get_qup(p_user uuid, p_year int, p_quarter int)
+returns jsonb
+language plpgsql
+stable
+security invoker
+set search_path = public
+as $$
+declare
+  months date[];
+  month_rows jsonb := '[]'::jsonb;
+  slab_rows jsonb := '[]'::jsonb;
+  m date;
+  monthly_target numeric := 0;
+  monthly_achieved numeric := 0;
+  quarterly_target numeric := 0;
+  quarterly_achieved numeric := 0;
+  month_sum numeric := 0;
+  override_target boolean := false;
+  stored_quarter numeric := 0;
+  achievement numeric := 0;
+  active_threshold numeric := null;
+  active_incentive numeric := 0;
+  estimated numeric := 0;
+  current_month date := date_trunc('month', ist_today())::date;
+  this_month_target numeric := 0;
+  this_month_achieved numeric := 0;
+  slab record;
+  slabs_found boolean := false;
+  fallback_year int;
+  fallback_quarter int;
+begin
+  if auth.uid() is null or not is_active() then
+    raise exception 'Not allowed';
+  end if;
+  if p_user is null then
+    raise exception 'Choose a telecaller';
+  end if;
+  if not is_admin() and p_user is distinct from auth.uid() then
+    raise exception 'Not allowed';
+  end if;
+
+  months := qup_month_starts(p_year, p_quarter);
+  if not is_admin() then
+    if months[3] < date_trunc('month', coalesce((select joined_at from profiles where id = p_user), now()))::date then
+      raise exception 'This quarter is before your joining month';
+    end if;
+  end if;
+
+  foreach m in array months loop
+    monthly_target := 0;
+    select coalesce(target_premium, 0) into monthly_target
+    from caller_targets
+    where user_id = p_user and period_month = m;
+    if not found then monthly_target := 0; end if;
+
+    select coalesce(sum(premium), 0) into monthly_achieved
+    from leads
+    where assigned_to = p_user
+      and status = 'Closed - Sold'
+      and (timezone('Asia/Kolkata', coalesce(sold_at, last_called, created_at)))::date >= m
+      and (timezone('Asia/Kolkata', coalesce(sold_at, last_called, created_at)))::date < (m + interval '1 month')::date;
+
+    month_sum := month_sum + monthly_target;
+    quarterly_achieved := quarterly_achieved + monthly_achieved;
+    if m = current_month then
+      this_month_target := monthly_target;
+      this_month_achieved := monthly_achieved;
+    end if;
+
+    month_rows := month_rows || jsonb_build_array(jsonb_build_object(
+      'period_month', m,
+      'target', monthly_target,
+      'achieved', monthly_achieved,
+      'gap', greatest(0, monthly_target - monthly_achieved)
+    ));
+  end loop;
+
+  select t.quarterly_target, t.override into stored_quarter, override_target
+  from qup_quarter_targets t
+  where t.user_id = p_user and t.year = p_year and t.quarter = p_quarter;
+  if found and override_target then
+    quarterly_target := stored_quarter;
+  else
+    quarterly_target := month_sum;
+    override_target := false;
+  end if;
+
+  if quarterly_target > 0 then
+    achievement := round((quarterly_achieved / quarterly_target) * 100, 2);
+  else
+    achievement := 0;
+  end if;
+
+  select exists(
+    select 1 from qup_slabs s where s.year = p_year and s.quarter = p_quarter
+  ) into slabs_found;
+
+  if slabs_found then
+    for slab in
+      select threshold_percent, incentive_percent, label, sort_order
+      from qup_slabs
+      where year = p_year and quarter = p_quarter
+      order by threshold_percent, sort_order
+    loop
+      if quarterly_target > 0 and achievement >= slab.threshold_percent then
+        active_threshold := slab.threshold_percent;
+        active_incentive := slab.incentive_percent;
+      end if;
+      slab_rows := slab_rows || jsonb_build_array(jsonb_build_object(
+        'threshold_percent', slab.threshold_percent,
+        'incentive_percent', slab.incentive_percent,
+        'label', slab.label,
+        'payout', round(quarterly_achieved * (slab.incentive_percent / 100), 2),
+        'unlock_amount', case
+          when quarterly_target > 0 then round(quarterly_target * (slab.threshold_percent / 100), 2)
+          else 0
+        end,
+        'amount_needed', case
+          when quarterly_target > 0 then greatest(0, round(quarterly_target * (slab.threshold_percent / 100) - quarterly_achieved, 2))
+          else 0
+        end
+      ));
+    end loop;
+  else
+    select s.year, s.quarter into fallback_year, fallback_quarter
+    from qup_slabs s
+    where (s.year < p_year) or (s.year = p_year and s.quarter < p_quarter)
+    order by s.year desc, s.quarter desc
+    limit 1;
+
+    if fallback_year is not null then
+      for slab in
+        select threshold_percent, incentive_percent, label, sort_order
+        from qup_slabs
+        where year = fallback_year and quarter = fallback_quarter
+        order by threshold_percent, sort_order
+      loop
+        if quarterly_target > 0 and achievement >= slab.threshold_percent then
+          active_threshold := slab.threshold_percent;
+          active_incentive := slab.incentive_percent;
+        end if;
+        slab_rows := slab_rows || jsonb_build_array(jsonb_build_object(
+          'threshold_percent', slab.threshold_percent,
+          'incentive_percent', slab.incentive_percent,
+          'label', slab.label,
+          'payout', round(quarterly_achieved * (slab.incentive_percent / 100), 2),
+          'unlock_amount', case
+            when quarterly_target > 0 then round(quarterly_target * (slab.threshold_percent / 100), 2)
+            else 0
+          end,
+          'amount_needed', case
+            when quarterly_target > 0 then greatest(0, round(quarterly_target * (slab.threshold_percent / 100) - quarterly_achieved, 2))
+            else 0
+          end
+        ));
+      end loop;
+    else
+      for slab in select * from qup_default_slabs() loop
+        if quarterly_target > 0 and achievement >= slab.threshold_percent then
+          active_threshold := slab.threshold_percent;
+          active_incentive := slab.incentive_percent;
+        end if;
+        slab_rows := slab_rows || jsonb_build_array(jsonb_build_object(
+          'threshold_percent', slab.threshold_percent,
+          'incentive_percent', slab.incentive_percent,
+          'label', slab.label,
+          'payout', round(quarterly_achieved * (slab.incentive_percent / 100), 2),
+          'unlock_amount', case
+            when quarterly_target > 0 then round(quarterly_target * (slab.threshold_percent / 100), 2)
+            else 0
+          end,
+          'amount_needed', case
+            when quarterly_target > 0 then greatest(0, round(quarterly_target * (slab.threshold_percent / 100) - quarterly_achieved, 2))
+            else 0
+          end
+        ));
+      end loop;
+    end if;
+  end if;
+
+  if active_threshold is not null then
+    estimated := round(quarterly_achieved * (active_incentive / 100), 2);
+  end if;
+
+  if current_month < months[1] or current_month > months[3] then
+    this_month_target := (month_rows->0->>'target')::numeric;
+    this_month_achieved := (month_rows->0->>'achieved')::numeric;
+    current_month := months[1];
+  end if;
+
+  return jsonb_build_object(
+    'user_id', p_user,
+    'year', p_year,
+    'quarter', p_quarter,
+    'q1_start_month', qup_q1_start_month(),
+    'months', month_rows,
+    'current_month', current_month,
+    'monthly_target', this_month_target,
+    'monthly_achieved', this_month_achieved,
+    'monthly_gap', greatest(0, this_month_target - this_month_achieved),
+    'quarterly_target', quarterly_target,
+    'quarterly_achieved', quarterly_achieved,
+    'quarterly_gap', greatest(0, quarterly_target - quarterly_achieved),
+    'quarterly_override', override_target,
+    'month_sum', month_sum,
+    'achievement_percent', achievement,
+    'active_threshold', active_threshold,
+    'active_incentive_percent', active_incentive,
+    'estimated_incentive', estimated,
+    'slabs', slab_rows,
+    'slabs_persisted', slabs_found
+  );
+end
+$$;
+
+create or replace function save_qup_targets(
+  p_user uuid,
+  p_year int,
+  p_quarter int,
+  p_month_targets numeric[],
+  p_quarterly_target numeric,
+  p_override boolean
+)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  months date[];
+  i int;
+  month_sum numeric := 0;
+  target_value numeric;
+begin
+  if auth.uid() is null or not is_admin() then
+    raise exception 'Admin only';
+  end if;
+  if p_user is null then
+    raise exception 'Choose a telecaller';
+  end if;
+  if not exists (select 1 from profiles where id = p_user and role = 'caller') then
+    raise exception 'Choose a telecaller';
+  end if;
+  months := qup_month_starts(p_year, p_quarter);
+  if p_month_targets is null or array_length(p_month_targets, 1) is distinct from 3 then
+    raise exception 'Enter three monthly targets';
+  end if;
+
+  for i in 1..3 loop
+    target_value := coalesce(p_month_targets[i], 0);
+    if target_value < 0 then
+      raise exception 'Targets cannot be negative';
+    end if;
+    month_sum := month_sum + target_value;
+    insert into caller_targets (user_id, period_month, target_calls, target_sold, target_premium)
+    values (p_user, months[i], 0, 0, target_value)
+    on conflict (user_id, period_month) do update
+      set target_premium = excluded.target_premium;
+  end loop;
+
+  if coalesce(p_override, false) then
+    if coalesce(p_quarterly_target, 0) < 0 then
+      raise exception 'Targets cannot be negative';
+    end if;
+    target_value := coalesce(p_quarterly_target, 0);
+  else
+    target_value := month_sum;
+  end if;
+
+  insert into qup_quarter_targets (user_id, year, quarter, quarterly_target, override, updated_at, updated_by)
+  values (p_user, p_year, p_quarter, target_value, coalesce(p_override, false), now(), auth.uid())
+  on conflict (user_id, year, quarter) do update
+    set quarterly_target = excluded.quarterly_target,
+        override = excluded.override,
+        updated_at = now(),
+        updated_by = auth.uid();
+
+  insert into qup_audit (actor, kind, year, quarter, user_id, detail)
+  values (
+    auth.uid(), 'targets', p_year, p_quarter, p_user,
+    jsonb_build_object(
+      'month_targets', to_jsonb(p_month_targets),
+      'quarterly_target', target_value,
+      'override', coalesce(p_override, false)
+    )
+  );
+
+  return get_qup(p_user, p_year, p_quarter);
+end
+$$;
+
+create or replace function save_qup_slabs(p_year int, p_quarter int, p_slabs jsonb)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  item jsonb;
+  threshold numeric;
+  incentive numeric;
+  slab_label text;
+  seen numeric[] := '{}';
+  idx int := 0;
+begin
+  if auth.uid() is null or not is_admin() then
+    raise exception 'Admin only';
+  end if;
+  if p_year is null or p_quarter is null or p_quarter < 1 or p_quarter > 4 then
+    raise exception 'Choose a valid quarter';
+  end if;
+  if p_slabs is null or jsonb_typeof(p_slabs) <> 'array' or jsonb_array_length(p_slabs) < 1 then
+    raise exception 'Add at least one incentive slab';
+  end if;
+
+  delete from qup_slabs where year = p_year and quarter = p_quarter;
+
+  for item in select value from jsonb_array_elements(p_slabs)
+  loop
+    idx := idx + 1;
+    threshold := coalesce((item->>'threshold_percent')::numeric, 0);
+    incentive := coalesce((item->>'incentive_percent')::numeric, 0);
+    slab_label := coalesce(nullif(trim(item->>'label'), ''), threshold::text || '%');
+    if threshold <= 0 then
+      raise exception 'Slab threshold must be greater than 0';
+    end if;
+    if incentive < 0 then
+      raise exception 'Incentive percent cannot be negative';
+    end if;
+    if threshold = any(seen) then
+      raise exception 'Each slab threshold must be unique';
+    end if;
+    seen := seen || threshold;
+    insert into qup_slabs (year, quarter, threshold_percent, incentive_percent, label, sort_order)
+    values (p_year, p_quarter, threshold, incentive, slab_label, idx);
+  end loop;
+
+  insert into qup_audit (actor, kind, year, quarter, detail)
+  values (auth.uid(), 'slabs', p_year, p_quarter, jsonb_build_object('slabs', p_slabs));
+
+  return jsonb_build_object('year', p_year, 'quarter', p_quarter, 'saved', idx);
+end
+$$;
+
+create or replace function save_qup_calendar(p_q1_start_month int)
+returns int
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or not is_admin() then
+    raise exception 'Admin only';
+  end if;
+  if p_q1_start_month not in (1, 4) then
+    raise exception 'Q1 must start in January or April';
+  end if;
+  update crm_settings
+    set qup_q1_start_month = p_q1_start_month, updated_at = now()
+    where id = 1;
+  insert into qup_audit (actor, kind, detail)
+  values (auth.uid(), 'calendar', jsonb_build_object('q1_start_month', p_q1_start_month));
+  return p_q1_start_month;
+end
+$$;
+
+revoke execute on function qup_q1_start_month() from public, anon;
+revoke execute on function qup_month_starts(int, int) from public, anon;
+revoke execute on function qup_current_period() from public, anon;
+revoke execute on function qup_default_slabs() from public, anon;
+revoke execute on function get_qup(uuid, int, int) from public, anon;
+revoke execute on function save_qup_targets(uuid, int, int, numeric[], numeric, boolean) from public, anon;
+revoke execute on function save_qup_slabs(int, int, jsonb) from public, anon;
+revoke execute on function save_qup_calendar(int) from public, anon;
+
+grant execute on function qup_q1_start_month() to authenticated;
+grant execute on function qup_month_starts(int, int) to authenticated;
+grant execute on function qup_current_period() to authenticated;
+grant execute on function qup_default_slabs() to authenticated;
+grant execute on function get_qup(uuid, int, int) to authenticated;
+grant execute on function save_qup_targets(uuid, int, int, numeric[], numeric, boolean) to authenticated;
+grant execute on function save_qup_slabs(int, int, jsonb) to authenticated;
+grant execute on function save_qup_calendar(int) to authenticated;
+
+grant execute on function get_qup(uuid, int, int) to service_role;
+grant execute on function save_qup_targets(uuid, int, int, numeric[], numeric, boolean) to service_role;
+grant execute on function save_qup_slabs(int, int, jsonb) to service_role;
+grant execute on function save_qup_calendar(int) to service_role;
+
+insert into qup_slabs (year, quarter, threshold_percent, incentive_percent, label, sort_order)
+select p.year, p.quarter, d.threshold_percent, d.incentive_percent, d.label, d.sort_order
+from qup_current_period() p
+cross join qup_default_slabs() d
+on conflict (year, quarter, threshold_percent) do nothing;
+
+-- =============================================================================
+-- Telecaller panel: presence, ownership lock, queue, profile, joined month.
+-- =============================================================================
+
+alter table profiles add column if not exists joined_at timestamptz not null default now();
+alter table profiles add column if not exists photo_url text;
+update profiles p
+set joined_at = src.joined
+from (
+  select p2.id,
+    least(
+      p2.joined_at,
+      coalesce((select min(a.login_at) from attendance a where a.user_id = p2.id), p2.joined_at),
+      coalesce((select min(c.at) from calls c where c.caller = p2.id), p2.joined_at)
+    ) as joined
+  from profiles p2
+) src
+where p.id = src.id
+  and src.joined < p.joined_at;
+
+alter table attendance add column if not exists working_seconds int not null default 0;
+alter table attendance add column if not exists presence text not null default 'offline';
+
+create table if not exists caller_presence (
+  user_id uuid primary key references profiles(id) on delete cascade,
+  work_date date not null,
+  online boolean not null default false,
+  last_active_at timestamptz not null default now(),
+  working_seconds int not null default 0,
+  tick_at timestamptz not null default now()
+);
+
+alter table caller_presence enable row level security;
+
+drop policy if exists presence_own on caller_presence;
+create policy presence_own on caller_presence
+  for all to authenticated
+  using (user_id = (select auth.uid()) and (select is_active()))
+  with check (user_id = (select auth.uid()) and (select is_active()));
+
+drop policy if exists presence_admin on caller_presence;
+create policy presence_admin on caller_presence
+  for select to authenticated
+  using ((select is_admin()));
+
+grant select, insert, update, delete on table caller_presence to authenticated;
+grant select, insert, update, delete on table caller_presence to service_role;
+
+create or replace function lock_profile_username()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is not null and not is_admin() then
+    if new.username is distinct from old.username then
+      raise exception 'Username cannot be changed';
+    end if;
+    if new.joined_at is distinct from old.joined_at then
+      raise exception 'Joining date cannot be changed';
+    end if;
+    if new.role is distinct from old.role then
+      raise exception 'Role cannot be changed';
+    end if;
+    if new.active is distinct from old.active then
+      raise exception 'Account status cannot be changed';
+    end if;
+    if new.full_name is distinct from old.full_name then
+      raise exception 'Name cannot be changed from the telecaller profile';
+    end if;
+    if new.phone is distinct from old.phone then
+      raise exception 'Phone cannot be changed from the telecaller profile';
+    end if;
+  end if;
+  return new;
+end
+$$;
+
+drop trigger if exists profiles_lock_username on profiles;
+create trigger profiles_lock_username
+before update on profiles
+for each row
+execute function lock_profile_username();
+
+create or replace function lock_lead_owner()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    return new;
+  end if;
+  if tg_op = 'INSERT' and not is_admin() then
+    new.assigned_to := auth.uid();
+  end if;
+  if tg_op = 'UPDATE' and not is_admin() and new.assigned_to is distinct from old.assigned_to then
+    raise exception 'Lead ownership is locked to the assigned telecaller';
+  end if;
+  if tg_op = 'UPDATE' and not is_admin() and old.assigned_to is distinct from auth.uid() then
+    raise exception 'Not your lead';
+  end if;
+  return new;
+end
+$$;
+
+drop trigger if exists leads_lock_owner on leads;
+create trigger leads_lock_owner
+before insert or update on leads
+for each row
+execute function lock_lead_owner();
+
+drop policy if exists p_self_update on profiles;
+create policy p_self_update on profiles
+  for update to authenticated
+  using (id = (select auth.uid()) and (select is_active()))
+  with check (id = (select auth.uid()) and (select is_active()));
+
+create or replace function add_reference_lead(p_name text, p_phone text, p_product text)
+returns leads
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  rec leads%rowtype;
+  phone text := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
+begin
+  if uid is null or not is_active() then
+    raise exception 'Not allowed';
+  end if;
+  if length(phone) = 12 and phone like '91%' then phone := substr(phone, 3); end if;
+  if phone !~ '^\d{10}$' then
+    raise exception 'Enter a valid 10-digit phone number';
+  end if;
+  if phone_is_dnc(phone) then
+    raise exception 'This phone number is on the Do Not Call list';
+  end if;
+  insert into leads (name, phone, product, assigned_to, status, source)
+  values (nullif(trim(p_name), ''), phone, nullif(trim(p_product), ''), uid, 'New', 'reference')
+  returning * into rec;
+  return rec;
+end
+$$;
+
+create or replace function get_caller_queue()
+returns table (
+  id bigint,
+  name text,
+  phone text,
+  product text,
+  status text,
+  follow_up date,
+  remarks text,
+  lead_type text,
+  queue_rank int
+)
+language plpgsql
+stable
+security invoker
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  today date := ist_today();
+begin
+  if uid is null or not is_active() then
+    raise exception 'Not allowed';
+  end if;
+  return query
+  select q.id, q.name, q.phone, q.product, q.status, q.follow_up, q.remarks, q.lead_type, q.queue_rank
+  from (
+    select l.id, l.name, l.phone, l.product, l.status, l.follow_up, l.remarks,
+      case
+        when l.follow_up = today and l.status not in ('Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call') then 'Follow-up'
+        when l.status in ('No Answer','Busy') and l.last_called is not null
+          and (timezone('Asia/Kolkata', l.last_called))::date = today - 1 then 'Not Attending'
+        when l.status = 'New' then 'Fresh'
+        else null
+      end as lead_type,
+      case
+        when l.follow_up = today and l.status not in ('Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call') then 1
+        when l.status in ('No Answer','Busy') and l.last_called is not null
+          and (timezone('Asia/Kolkata', l.last_called))::date = today - 1 then 2
+        when l.status = 'New' then 3
+        else 9
+      end as queue_rank
+    from leads l
+    where l.assigned_to = uid
+  ) q
+  where q.lead_type is not null
+  order by q.queue_rank, q.follow_up nulls last, q.id;
+end
+$$;
+
+create or replace function heartbeat_presence(p_active boolean default true)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  timeout_min int := 15;
+  rec caller_presence%rowtype;
+  elapsed int := 0;
+  today date := ist_today();
+begin
+  if uid is null or not is_active() then
+    raise exception 'Not allowed';
+  end if;
+  select coalesce(idle_timeout_min, 15) into timeout_min from crm_settings where id = 1;
+
+  insert into caller_presence (user_id, work_date, online, last_active_at, working_seconds, tick_at)
+  values (uid, today, true, now(), 0, now())
+  on conflict (user_id) do nothing;
+
+  select * into rec from caller_presence where user_id = uid for update;
+  if rec.work_date is distinct from today then
+    rec.work_date := today;
+    rec.working_seconds := 0;
+    rec.online := true;
+    rec.tick_at := now();
+    rec.last_active_at := now();
+  end if;
+
+  if rec.online and rec.tick_at is not null then
+    elapsed := greatest(0, floor(extract(epoch from (now() - rec.tick_at)))::int);
+    if rec.last_active_at < now() - make_interval(mins => timeout_min) then
+      elapsed := 0;
+      rec.online := false;
+    elsif elapsed > timeout_min * 60 then
+      elapsed := timeout_min * 60;
+    end if;
+  end if;
+
+  if rec.online then
+    rec.working_seconds := rec.working_seconds + elapsed;
+  end if;
+
+  if p_active then
+    rec.online := true;
+    rec.last_active_at := now();
+  else
+    rec.online := false;
+  end if;
+
+  rec.tick_at := now();
+  rec.work_date := today;
+
+  update caller_presence set
+    work_date = rec.work_date,
+    online = rec.online,
+    last_active_at = rec.last_active_at,
+    working_seconds = rec.working_seconds,
+    tick_at = rec.tick_at
+  where user_id = uid;
+
+  update attendance
+    set working_seconds = rec.working_seconds,
+        presence = case when rec.online then 'online' else 'offline' end,
+        last_active_at = rec.last_active_at
+    where user_id = uid and work_date = today;
+
+  return jsonb_build_object(
+    'online', rec.online,
+    'working_seconds', rec.working_seconds,
+    'idle_timeout_min', timeout_min,
+    'last_active_at', rec.last_active_at
+  );
+end
+$$;
+
+create or replace function update_own_profile(p_photo_url text)
+returns profiles
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  rec profiles%rowtype;
+begin
+  if auth.uid() is null or not is_active() then
+    raise exception 'Not allowed';
+  end if;
+  update profiles
+    set photo_url = nullif(trim(p_photo_url), '')
+    where id = auth.uid()
+    returning * into rec;
+  return rec;
+end
+$$;
+
+revoke execute on function add_reference_lead(text, text, text) from public, anon;
+revoke execute on function get_caller_queue() from public, anon;
+revoke execute on function heartbeat_presence(boolean) from public, anon;
+revoke execute on function update_own_profile(text) from public, anon;
+grant execute on function add_reference_lead(text, text, text) to authenticated;
+grant execute on function get_caller_queue() to authenticated;
+grant execute on function heartbeat_presence(boolean) to authenticated;
+grant execute on function update_own_profile(text) to authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('avatars', 'avatars', true, 1048576, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do nothing;
+
+drop policy if exists avatars_read on storage.objects;
+create policy avatars_read on storage.objects
+  for select to public
+  using (bucket_id = 'avatars');
+
+drop policy if exists avatars_insert on storage.objects;
+create policy avatars_insert on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+drop policy if exists avatars_update on storage.objects;
+create policy avatars_update on storage.objects
+  for update to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text)
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+drop policy if exists avatars_delete on storage.objects;
+create policy avatars_delete on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+drop function if exists log_call(bigint, text, date, numeric, text, time, text, text);
+create function log_call(
+  p_lead bigint,
+  p_status text,
+  p_follow date,
+  p_premium numeric,
+  p_remarks text,
+  p_follow_time time default null,
+  p_plan text default null,
+  p_skip_reason text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  lead_row leads%rowtype;
+  allowed text[] := array[
+    'New','No Answer','Busy','Connected','Interested','Follow Up',
+    'Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call'
+  ];
+begin
+  if uid is null or not is_active() then
+    raise exception 'Not allowed';
+  end if;
+  if p_status is null or not (p_status = any(allowed)) then
+    raise exception 'Choose a valid outcome';
+  end if;
+  if p_status in ('Follow Up', 'Interested') and p_follow is null then
+    raise exception 'Choose a follow-up date';
+  end if;
+  if not is_admin() and nullif(trim(coalesce(p_remarks, '')), '') is null then
+    raise exception 'Enter a note describing what the customer said';
+  end if;
+  if p_status = 'Closed - Sold' and coalesce(p_premium, 0) < 0 then
+    raise exception 'Premium cannot be negative';
+  end if;
+
+  select * into lead_row from leads where id = p_lead;
+  if not found then
+    raise exception 'Not your lead';
+  end if;
+  if lead_row.assigned_to is distinct from uid then
+    raise exception 'Not your lead';
+  end if;
+  if lead_row.status = 'Do Not Call' then
+    raise exception 'Do Not Call leads cannot be called again';
+  end if;
+  if not is_admin() and not in_calling_hours() then
+    raise exception 'Calling is allowed only during working hours';
+  end if;
+
+  update leads set
+    status = p_status,
+    follow_up = p_follow,
+    follow_up_time = p_follow_time,
+    premium = coalesce(p_premium, 0),
+    remarks = p_remarks,
+    plan_name = coalesce(nullif(p_plan, ''), plan_name),
+    skip_reason = p_skip_reason,
+    lost_reason = case
+      when p_status in ('Closed - Not Interested', 'Wrong Number', 'Do Not Call') then coalesce(nullif(p_remarks, ''), lost_reason)
+      else lost_reason
+    end,
+    last_called = now(),
+    sold_at = case
+      when p_status = 'Closed - Sold' and lead_row.status is distinct from 'Closed - Sold' then now()
+      when p_status = 'Closed - Sold' then coalesce(lead_row.sold_at, now())
+      else null
+    end
+  where id = p_lead
+    and assigned_to = uid;
+
+  if not found then
+    raise exception 'Not your lead';
+  end if;
+
+  insert into calls (lead_id, caller, status, remarks, follow_up_time, plan_name, skip_reason)
+  values (p_lead, uid, p_status, p_remarks, p_follow_time, p_plan, p_skip_reason);
+
+  if p_status = 'Do Not Call' then
+    insert into dnc_phones (phone, lead_id, reason)
+    values (lead_row.phone, p_lead, coalesce(nullif(p_remarks, ''), 'Do Not Call'))
+    on conflict (phone) do update
+      set lead_id = excluded.lead_id,
+          reason = excluded.reason;
+  end if;
+end
+$$;
+
+revoke execute on function log_call(bigint, text, date, numeric, text, time, text, text) from public, anon;
+grant execute on function log_call(bigint, text, date, numeric, text, time, text, text) to authenticated;
+grant execute on function log_call(bigint, text, date, numeric, text, time, text, text) to service_role;
+
+do $$
+begin
+  begin
+    execute 'drop trigger if exists profiles_lock_username on profiles';
+    execute 'create trigger profiles_lock_username before update on profiles for each row execute function lock_profile_username()';
+  exception when others then
+    execute 'drop trigger if exists profiles_lock_username on profiles';
+    execute 'create trigger profiles_lock_username before update on profiles for each row execute procedure lock_profile_username()';
+  end;
+  begin
+    execute 'drop trigger if exists leads_lock_owner on leads';
+    execute 'create trigger leads_lock_owner before insert or update on leads for each row execute function lock_lead_owner()';
+  exception when others then
+    execute 'drop trigger if exists leads_lock_owner on leads';
+    execute 'create trigger leads_lock_owner before insert or update on leads for each row execute procedure lock_lead_owner()';
+  end;
+end
+$$;

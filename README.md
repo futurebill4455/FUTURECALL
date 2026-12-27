@@ -17,7 +17,11 @@ Temporary login (change after first use):
 
 If this project is already live, back up first, then run only `migration.sql`. Do not re-run `setup.sql`.
 
-If a table is not visible in the app, re-run `migration.sql`. Newer projects need the GRANT statements in that file for `profiles`, `leads`, `calls`, `crm_settings`, `attendance`, and `activity_logs`. The `admin-users` Edge Function also needs those tables granted to `service_role`.
+If a table is not visible in the app, re-run `migration.sql`. Newer projects need the GRANT statements in that file for `profiles`, `leads`, `calls`, `crm_settings`, `attendance`, `activity_logs`, `qup_quarter_targets`, `qup_slabs`, and `qup_audit`. The `admin-users` Edge Function also needs those tables granted to `service_role`.
+
+QUP (Quarterly Performance) uses sold premium (`Closed - Sold`) as collected amount. Admin sets monthly targets, optional quarterly override, and incentive slabs per quarter. Telecallers open **My Performance**. History starts from the telecaller's `joined_at` month. Default quarter calendar is Q1 = Jan–Mar; Admin can switch Q1 to April for India FY.
+
+Telecaller panel: **My Dashboard**, **My Leads**, **My Call History**, **My Performance**, **My Profile**, **Logout**. Start Work follows today's follow-ups, then yesterday's unanswered leads, then fresh leads. Reference leads stay locked to the telecaller who added them. Admin Settings includes `idle_timeout_min`, WhatsApp templates, and the official contact number.
 
 If login says **Invalid login credentials**, the Auth user does not exist yet, or the email/password does not match. In Authentication > Users, add `admin@crm.local` with password `Temp@1234` and tick Auto Confirm. The app login box uses username `admin`, not the full email.
 
@@ -48,10 +52,13 @@ In `index.html`, set `URL_` (Project URL) and `KEY` (anon / publishable key). Ne
 ## 5. How to test
 1. Sign in with the temporary password `Temp@1234`. Admin username `admin`, user username `anu`. The app appends `@crm.local` and redirects by role. Change this password after first use.
 2. Check Remember username, password show/hide, Enter to submit, and inline errors.
-3. Admin > Hours: set shift start/end, working days, idle timeout, and grace period.
+3. Admin > Settings: set shift start/end, working days, idle timeout, grace period, official number, and WhatsApp templates.
 4. Admin > Users: add a caller, edit, reset password, and delete with lead reassignment.
 5. Caller: log in during shift hours. Attendance should auto-approve as Present, or Late after the grace period.
 6. Leave the caller idle past the timeout during working hours. Confirm the warning banner/modal, Resume Working, and the admin idle count.
 7. Caller: use Today, Call / WhatsApp / templates, No Answer, Follow Up Tomorrow, and Log call.
 8. Admin: import leads, export CSV, bulk reassign, attendance date/month filters, Approve/override, and attendance CSV export.
 9. Click Logout and confirm `logout_at` is stored on today's attendance row.
+10. Admin > QUP: pick a caller and quarter, set monthly targets and slab incentive %, Save. Caller > My Performance: check monthly/quarterly cards, gap, achievement %, estimated incentive, slab states, and that months before joining are hidden.
+11. Caller > My Dashboard: check Total Calls, Connected, Converted, Working Time, Today's Follow-ups, Add Lead, and Start Work. Save & Next stays disabled until status, required follow-up date, and note are filled.
+12. Caller > My Profile: username is read-only; photo upload and password change with current password work.

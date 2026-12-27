@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0E1726">
-  <title>FUTURE SHIELD WORK FLOW</title>
+  <meta name="theme-color" content="#1E5EFF">
+  <title>Telecaller Dashboard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -15,12 +15,12 @@
         extend: {
           fontFamily: {
             sans: ['Manrope', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-            display: ['Cormorant Garamond', 'Georgia', 'serif']
+            display: ['Manrope', 'ui-sans-serif', 'system-ui', 'sans-serif']
           },
-          colors: { canvas: '#F4F0E6', brand: '#0E1726', gold: '#C4A46A', ink: '#0E1726' },
+          colors: { canvas: '#F5F7FA', brand: '#1E5EFF', gold: '#1E5EFF', ink: '#0F172A' },
           boxShadow: {
-            card: '0 1px 1px rgba(14,23,38,.04), 0 18px 40px rgba(14,23,38,.08)',
-            gold: '0 10px 30px rgba(196,164,106,.28)'
+            card: '0 1px 2px rgba(15,23,42,.04), 0 10px 24px rgba(15,23,42,.06)',
+            gold: '0 10px 24px rgba(30,94,255,.22)'
           }
         }
       }
@@ -29,33 +29,35 @@
   <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.js"></script>
   <style>
-    html, body { min-height: 100%; background: #F4F0E6; }
-    body { font-family: Manrope, ui-sans-serif, system-ui, sans-serif; color: #0E1726; }
-    .safe-bottom { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
-    .skeleton { background: linear-gradient(90deg, #e7e0d2 25%, #f6f1e7 37%, #e7e0d2 63%); background-size: 400% 100%; animation: shimmer 1.2s ease infinite; }
+    html, body { min-height: 100%; background: #F5F7FA; }
+    body { font-family: Manrope, ui-sans-serif, system-ui, sans-serif; color: #0F172A; }
+    .safe-bottom { padding-bottom: calc(7.5rem + env(safe-area-inset-bottom)); }
+    .skeleton { background: linear-gradient(90deg, #e8eef6 25%, #f8fafc 37%, #e8eef6 63%); background-size: 400% 100%; animation: shimmer 1.2s ease infinite; }
     @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
     .toast-enter { animation: toastIn .22s ease; }
     @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
     details > summary { list-style: none; }
     details > summary::-webkit-details-marker { display: none; }
-    .gold-line { height: 1px; background: linear-gradient(90deg, transparent, #C4A46A, transparent); }
-    .premium-input, .field { background: #fff; border: 1px solid #e4dccb; }
-    .premium-input:focus, .field:focus { outline: none; box-shadow: 0 0 0 3px rgba(196,164,106,.28); border-color: #C4A46A; }
+    .gold-line { height: 1px; background: linear-gradient(90deg, transparent, #93b4ff, transparent); }
+    .premium-input, .field { background: #fff; border: 1px solid #e2e8f0; }
+    .premium-input:focus, .field:focus { outline: none; box-shadow: 0 0 0 3px rgba(30,94,255,.18); border-color: #1E5EFF; }
     .field { width: 100%; border-radius: 0.75rem; padding: 0.65rem 0.85rem; font-size: 0.875rem; }
-    .btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; border-radius: 0.75rem; background: #0E1726; color: #C4A46A; font-weight: 700; padding: 0.65rem 0.95rem; }
-    .btn-primary:hover { background: #000; }
-    .btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; border-radius: 0.75rem; border: 1px solid #e7dfd0; background: #fff; color: #0E1726; font-weight: 600; padding: 0.65rem 0.95rem; }
-    .btn-ghost:hover { background: #f7f3ea; }
-    .panel { border-radius: 1.15rem; background: #fff; box-shadow: 0 1px 1px rgba(14,23,38,.04), 0 18px 40px rgba(14,23,38,.08); border: 1px solid #e7dfd0; }
-    .page-kicker { font-size: 11px; letter-spacing: 0.22em; color: #C4A46A; font-weight: 700; }
-    .page-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 2rem; line-height: 1; margin-top: 0.25rem; }
+    .btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; border-radius: 0.75rem; background: #1E5EFF; color: #fff; font-weight: 700; padding: 0.65rem 0.95rem; }
+    .btn-primary:hover { background: #2563EB; }
+    .btn-primary:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; border-radius: 0.75rem; border: 1px solid #e2e8f0; background: #fff; color: #0F172A; font-weight: 600; padding: 0.65rem 0.95rem; }
+    .btn-ghost:hover { background: #F8FAFC; }
+    .panel { border-radius: 1.15rem; background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 10px 24px rgba(15,23,42,.06); border: 1px solid #e2e8f0; }
+    .page-kicker { font-size: 11px; letter-spacing: 0.18em; color: #1E5EFF; font-weight: 700; }
+    .page-title { font-size: 1.65rem; line-height: 1.15; margin-top: 0.25rem; font-weight: 800; }
     .table-wrap { overflow-x: auto; }
     .data-table { width: 100%; font-size: 0.875rem; }
-    .data-table th { text-align: left; font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: #7a7264; padding: 0.85rem 0.9rem; background: #f7f3ea; }
-    .data-table td { padding: 0.85rem 0.9rem; border-top: 1px solid #efe8d8; }
+    .data-table th { text-align: left; font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b; padding: 0.85rem 0.9rem; background: #F8FAFC; }
+    .data-table td { padding: 0.85rem 0.9rem; border-top: 1px solid #e2e8f0; }
     .tab-chip { flex-shrink: 0; border-radius: 999px; padding: 0.4rem 0.85rem; font-size: 0.875rem; font-weight: 600; }
-    .tab-chip-on { background: #0E1726; color: #C4A46A; }
-    .tab-chip-off { background: #f3eee3; color: #5c564c; }
+    .tab-chip-on { background: #1E5EFF; color: #fff; }
+    .tab-chip-off { background: #eef2f7; color: #475569; }
+    .avatar { width: 2.25rem; height: 2.25rem; border-radius: 999px; object-fit: cover; background: #1E5EFF; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 800; overflow: hidden; }
   </style>
 </head>
 <body class="bg-canvas text-ink antialiased">
@@ -70,12 +72,19 @@ const URL_ = 'https://texrnecxxuiidwybjtng.supabase.co';
 const KEY = 'sb_publishable_TPqsm6Hi4gHMrd3-UWO1BA_NbGk_pyn'; // publishable key only; never the secret key
 const db = supabase.createClient(URL_, KEY);
 
-const STATUS = ['New','No Answer','Busy','Interested','Follow Up','Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call'];
+const STATUS = ['New','No Answer','Busy','Connected','Interested','Follow Up','Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call'];
+const CALL_OUTCOMES = [
+  ['Connected', 'Connected'],
+  ['No Answer', 'Not Attending'],
+  ['Interested', 'Interested'],
+  ['Follow Up', 'Follow-up'],
+  ['Closed - Sold', 'Converted'],
+  ['Closed - Not Interested', 'Not Interested']
+];
 const CLOSED = new Set(['Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call']);
 const TABS = ['Today','New','Follow Up','Upcoming','Closed','All'];
 const PAGE = 50;
 const REMEMBER_KEY = 'crm_username';
-const TEMP_PASSWORD = 'Temp@1234';
 const APP_NAME = 'FUTURE SHIELD WORK FLOW';
 const DAYS = [['1','Mon'],['2','Tue'],['3','Wed'],['4','Thu'],['5','Fri'],['6','Sat'],['0','Sun']];
 const WA_TEMPLATES = [
@@ -88,7 +97,8 @@ const BADGE = {
   'New': 'bg-blue-50 text-blue-700 ring-blue-200',
   'No Answer': 'bg-slate-100 text-slate-700 ring-slate-200',
   Busy: 'bg-slate-100 text-slate-700 ring-slate-200',
-  'Interested': 'bg-[#f7f1e4] text-ink ring-[#eadfc8]',
+  Connected: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+  'Interested': 'bg-blue-50 text-blue-700 ring-blue-200',
   'Follow Up': 'bg-amber-50 text-amber-800 ring-amber-200',
   'Closed - Sold': 'bg-emerald-50 text-emerald-700 ring-emerald-200',
   'Closed - Not Interested': 'bg-zinc-100 text-zinc-600 ring-zinc-200',
@@ -100,9 +110,15 @@ const ATT_BADGE = {
   Late: 'bg-amber-50 text-amber-800',
   'Half Day': 'bg-orange-50 text-orange-700',
   Absent: 'bg-rose-50 text-rose-700',
-  Approved: 'bg-[#f7f1e4] text-ink'
+  Approved: 'bg-blue-50 text-blue-700'
 };
-const DEFAULT_SETTINGS = { shift_start: '09:30:00', shift_end: '18:30:00', working_days: [1,2,3,4,5,6], idle_timeout_min: 15, grace_min: 15, idle_sound: true, allow_caller_add_leads: false, company_name: 'FUTURE SHIELD WORK FLOW', official_number: '8714928028', enforce_calling_hours: true };
+const DEFAULT_SETTINGS = { shift_start: '09:30:00', shift_end: '18:30:00', working_days: [1,2,3,4,5,6], idle_timeout_min: 15, grace_min: 15, idle_sound: true, allow_caller_add_leads: false, company_name: 'FUTURE SHIELD WORK FLOW', official_number: '8714928028', enforce_calling_hours: true, qup_q1_start_month: 1 };
+const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DEFAULT_QUP_SLABS = [
+  { threshold_percent: 100, incentive_percent: 5, label: '100%' },
+  { threshold_percent: 120, incentive_percent: 8, label: '120%' },
+  { threshold_percent: 140, incentive_percent: 12, label: '140%' }
+];
 
 const root = document.getElementById('root');
 const modalRoot = document.getElementById('modal-root');
@@ -132,7 +148,17 @@ let loading = false;
 let searchTimer = null;
 let configured = !URL_.includes('YOUR-PROJECT') && !KEY.includes('YOUR-ANON');
 let view = 'leads';
+let qupYear = 0;
+let qupQuarter = 0;
+let qupUser = '';
+let qupData = null;
+let qupDraftMonths = [0, 0, 0];
+let qupDraftQuarter = 0;
+let qupDraftOverride = false;
+let qupDraftSlabs = DEFAULT_QUP_SLABS.map((s) => ({ ...s }));
+let qupLoading = false;
 let loginMode = 'user';
+let loginAttempt = false;
 let userQuery = '';
 let userStatus = '';
 let userRole = '';
@@ -144,6 +170,16 @@ let idleTimer = null;
 let syncTimer = null;
 let loginMarked = false;
 let sidebarOpen = true;
+let waTemplates = [];
+let queueRows = [];
+let queueIndex = 0;
+let queueOpen = false;
+let presence = { online: false, working_seconds: 0, idle_timeout_min: 15 };
+let presenceTick = Date.now();
+let presenceTimer = null;
+let workClockTimer = null;
+let onBreak = false;
+let historyQuery = '';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
@@ -191,7 +227,7 @@ function hoursLabel() {
 }
 
 function toast(message, type = 'info') {
-  const styles = { success: 'bg-emerald-700 text-white', error: 'bg-rose-600 text-white', info: 'bg-ink text-gold', warn: 'bg-amber-600 text-white' };
+  const styles = { success: 'bg-emerald-700 text-white', error: 'bg-rose-600 text-white', info: 'bg-brand text-white', warn: 'bg-amber-600 text-white' };
   const el = document.createElement('div');
   el.className = `toast-enter pointer-events-auto max-w-md w-full rounded-xl px-4 py-3 text-sm font-medium shadow-lg ${styles[type] || styles.info}`;
   el.textContent = message;
@@ -209,8 +245,8 @@ function closeModal() { modalRoot.innerHTML = ''; }
 function openModal(html) {
   modalRoot.innerHTML = `
     <div class="fixed inset-0 z-[80] flex items-end sm:items-center justify-center">
-      <button class="absolute inset-0 bg-ink/50" onclick="closeModal()" aria-label="Close"></button>
-      <div class="relative w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] bg-white shadow-2xl ring-1 ring-[#e7dfd0]">${html}</div>
+      <button class="absolute inset-0 bg-slate-900/50" onclick="closeModal()" aria-label="Close"></button>
+      <div class="relative w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] bg-white shadow-2xl ring-1 ring-slate-200">${html}</div>
     </div>`;
   icons();
 }
@@ -222,7 +258,7 @@ function confirmModal({ title, body, confirmLabel = 'Confirm', danger = false, o
       <div class="mt-2 text-sm text-slate-600">${body}</div>
       <div class="mt-4 flex gap-2">
         <button onclick="closeModal()" class="btn-ghost flex-1">Cancel</button>
-        <button onclick="runConfirm()" class="flex-1 rounded-xl ${danger ? 'bg-rose-600 text-white' : 'bg-ink text-gold'} py-2.5 font-semibold">${esc(confirmLabel)}</button>
+        <button onclick="runConfirm()" class="flex-1 rounded-xl ${danger ? 'bg-rose-600 text-white' : 'bg-brand text-white'} py-2.5 font-semibold">${esc(confirmLabel)}</button>
       </div>
     </div>`);
 }
@@ -264,55 +300,49 @@ function loginView(errorText) {
   me = null;
   const remembered = localStorage.getItem(REMEMBER_KEY) || '';
   root.innerHTML = `
-    <div class="min-h-screen bg-ink lg:grid lg:grid-cols-2">
+    <div class="min-h-screen bg-brand lg:grid lg:grid-cols-2">
       <section class="hidden lg:flex flex-col justify-between p-12 text-white relative overflow-hidden">
-        <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(196,164,106,.22),transparent_42%),radial-gradient(circle_at_bottom_right,rgba(196,164,106,.12),transparent_36%)]"></div>
+        <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,.18),transparent_42%),radial-gradient(circle_at_bottom_right,rgba(255,255,255,.1),transparent_36%)]"></div>
         <div class="relative">
           <div class="inline-flex items-center gap-3">
-            <div class="h-12 w-12 rounded-2xl border border-gold/40 bg-white/5 flex items-center justify-center text-gold shadow-gold">
-              <i data-lucide="shield" class="w-6 h-6"></i>
+            <div class="h-12 w-12 rounded-2xl border border-white/30 bg-white/10 flex items-center justify-center text-white shadow-gold">
+              <i data-lucide="phone-call" class="w-6 h-6"></i>
             </div>
             <div>
-              <div class="text-[11px] tracking-[0.28em] text-gold font-semibold">PRIVATE WORKSPACE</div>
-              <div class="font-display text-3xl leading-none mt-1">Future Shield</div>
+              <div class="text-[11px] tracking-[0.28em] text-white/80 font-semibold">TELECALLING CRM</div>
+              <div class="text-3xl font-extrabold leading-none mt-1">Future Shield</div>
             </div>
           </div>
         </div>
         <div class="relative max-w-md">
           <div class="gold-line mb-6"></div>
-          <h1 class="font-display text-5xl leading-tight">FUTURE SHIELD<br>WORK FLOW</h1>
-          <p class="mt-4 text-white/70 text-base leading-relaxed">A refined command center for calling teams, attendance, and daily follow-through.</p>
+          <h1 class="text-5xl font-extrabold leading-tight">Telecaller<br>Dashboard</h1>
+          <p class="mt-4 text-white/80 text-base leading-relaxed">A clean workspace for calling teams, follow-ups, and daily performance.</p>
         </div>
-        <div class="relative text-xs tracking-[0.22em] text-gold/80">SECURE · PRECISE · ACCOUNTABLE</div>
+        <div class="relative text-xs tracking-[0.22em] text-white/70">SECURE · PRECISE · ACCOUNTABLE</div>
       </section>
       <section class="min-h-screen flex items-center justify-center p-4 sm:p-8 bg-canvas">
       <div class="w-full max-w-md">
         <div class="text-center mb-5 lg:hidden">
-          <div class="mx-auto mb-3 h-12 w-12 rounded-2xl bg-ink text-gold flex items-center justify-center shadow-gold">
-            <i data-lucide="shield" class="w-6 h-6"></i>
+          <div class="mx-auto mb-3 h-12 w-12 rounded-2xl bg-brand text-white flex items-center justify-center shadow-gold">
+            <i data-lucide="phone-call" class="w-6 h-6"></i>
           </div>
-          <h1 class="font-display text-[2rem] leading-tight tracking-tight">FUTURE SHIELD WORK FLOW</h1>
+          <h1 class="text-[2rem] font-extrabold leading-tight tracking-tight">Telecaller Dashboard</h1>
           <p class="mt-1 text-sm text-slate-500">Premium calling operations for admin and field teams.</p>
         </div>
-        <form id="login-form" class="rounded-[28px] bg-white p-5 sm:p-7 shadow-card ring-1 ring-[#e7dfd0]">
+        <form id="login-form" class="rounded-[28px] bg-white p-5 sm:p-7 shadow-card ring-1 ring-slate-200">
           <div class="mb-5">
-            <div class="text-[11px] tracking-[0.22em] text-gold font-semibold">SIGN IN</div>
-            <div class="font-display text-3xl mt-1">Welcome back</div>
+            <div class="text-[11px] tracking-[0.22em] text-brand font-semibold">SIGN IN</div>
+            <div class="text-3xl font-extrabold mt-1">Welcome back</div>
           </div>
-          <div class="grid grid-cols-2 gap-2 mb-4 p-1 rounded-2xl bg-[#f3eee3]">
-            <button type="button" onclick="setLoginMode('admin')" class="rounded-xl py-2 text-sm font-semibold ${loginMode === 'admin' ? 'bg-ink text-gold shadow-sm' : 'text-slate-500'}">Admin</button>
-            <button type="button" onclick="setLoginMode('user')" class="rounded-xl py-2 text-sm font-semibold ${loginMode === 'user' ? 'bg-ink text-gold shadow-sm' : 'text-slate-500'}">User</button>
+          <div class="grid grid-cols-2 gap-2 mb-4 p-1 rounded-2xl bg-slate-100">
+            <button type="button" onclick="setLoginMode('admin')" class="rounded-xl py-2 text-sm font-semibold ${loginMode === 'admin' ? 'bg-brand text-white shadow-sm' : 'text-slate-500'}">Admin</button>
+            <button type="button" onclick="setLoginMode('user')" class="rounded-xl py-2 text-sm font-semibold ${loginMode === 'user' ? 'bg-brand text-white shadow-sm' : 'text-slate-500'}">User</button>
           </div>
-          ${!configured ? `<div class="mb-4 rounded-xl bg-amber-50 text-amber-800 text-sm px-3 py-2 ring-1 ring-amber-200">Supabase is not connected yet. In <code>index.html</code>, replace <code>URL_</code> with your Project URL and <code>KEY</code> with the anon public key, then refresh this page.</div>` : ''}
-          <div class="mb-4 rounded-xl bg-[#f7f1e4] text-ink text-sm px-3 py-2 ring-1 ring-[#eadfc8]">
-            Temporary password: <b>${TEMP_PASSWORD}</b>
-            <div class="mt-1 text-xs text-slate-600">Admin <b>admin</b> · User <b>anu</b>. Create these users in Supabase first.</div>
-            <button type="button" id="fill-temp" class="mt-1.5 text-xs font-semibold underline">Fill temporary login</button>
-          </div>
+          ${!configured ? `<div class="mb-4 rounded-xl bg-amber-50 text-amber-800 text-sm px-3 py-2 ring-1 ring-amber-200">Sign-in is not configured yet. Contact your administrator.</div>` : ''}
           <div id="login-error" class="${errorText ? '' : 'hidden'} mb-4 rounded-xl bg-rose-50 text-rose-700 text-sm px-3 py-2 ring-1 ring-rose-200">${esc(errorText || '')}</div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Username</label>
-          <input id="login-user" value="${esc(remembered)}" autocomplete="username" class="premium-input w-full rounded-xl px-3 py-3 text-base" placeholder="${loginMode === 'admin' ? 'admin' : 'anu'}">
-          <p class="mt-1 mb-3 text-xs text-slate-500">@crm.local is appended automatically</p>
+          <input id="login-user" value="${esc(remembered)}" autocomplete="username" class="premium-input w-full rounded-xl px-3 py-3 text-base mb-3" placeholder="Username or email">
           <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
           <div class="relative mb-3">
             <input id="login-pass" type="password" autocomplete="current-password" class="premium-input w-full rounded-xl px-3 py-3 pr-12 text-base" placeholder="Enter password">
@@ -321,7 +351,7 @@ function loginView(errorText) {
           <label class="flex items-center gap-2 text-sm text-slate-600 mb-4 whitespace-nowrap">
             <input id="remember-user" type="checkbox" class="rounded border-slate-300" ${remembered ? 'checked' : ''}> Remember username
           </label>
-          <button id="login-btn" class="w-full rounded-xl bg-ink hover:bg-black text-gold font-semibold py-3 flex items-center justify-center gap-2 shadow-gold">
+          <button id="login-btn" class="w-full rounded-xl bg-brand hover:bg-blue-600 text-white font-semibold py-3 flex items-center justify-center gap-2 shadow-gold">
             <span id="login-label">Sign in as ${loginMode === 'admin' ? 'Admin' : 'User'}</span>
             <svg id="login-spin" class="hidden h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>
           </button>
@@ -331,10 +361,6 @@ function loginView(errorText) {
     </div>`;
   icons();
   const pass = $('login-pass');
-  $('fill-temp').onclick = () => {
-    $('login-user').value = loginMode === 'admin' ? 'admin' : 'anu';
-    pass.value = TEMP_PASSWORD;
-  };
   $('toggle-pass').onclick = () => {
     const show = pass.type === 'password';
     pass.type = show ? 'text' : 'password';
@@ -344,43 +370,53 @@ function loginView(errorText) {
   };
   $('login-form').onsubmit = async (e) => {
     e.preventDefault();
-    const username = $('login-user').value.trim().toLowerCase();
+    const username = $('login-user').value.trim();
     const password = pass.value;
     const err = $('login-error');
     err.classList.add('hidden');
     if (!username || !password) {
-      err.textContent = 'Enter username and password.';
+      err.textContent = 'Enter your username and password.';
       err.classList.remove('hidden');
       return;
     }
     if (!configured) {
-      err.textContent = 'Supabase is not connected. Paste your Project URL and anon key into URL_ and KEY in index.html, then refresh.';
+      err.textContent = 'Sign-in is not configured yet. Contact your administrator.';
       err.classList.remove('hidden');
       return;
     }
     $('login-btn').disabled = true;
     $('login-label').textContent = 'Signing in';
     $('login-spin').classList.remove('hidden');
-    const { error } = await db.auth.signInWithPassword({ email: username + '@crm.local', password });
+    const { error } = await db.auth.signInWithPassword({ email: authEmail(username), password });
     if (error) {
       $('login-btn').disabled = false;
       $('login-label').textContent = 'Sign in as ' + (loginMode === 'admin' ? 'Admin' : 'User');
       $('login-spin').classList.add('hidden');
       const raw = error.message || 'Invalid username or password.';
       err.textContent = /failed to fetch|networkerror|load failed/i.test(raw)
-        ? 'Could not reach Supabase. Check the Project URL, internet connection, and that the project is not paused.'
+        ? 'Could not reach the sign-in service. Check your internet connection and try again.'
         : /invalid login credentials/i.test(raw)
-          ? 'Invalid login credentials. Create the Auth user first with email ' + username + '@crm.local and the same password, and tick Auto Confirm.'
-          : raw;
+          ? 'Invalid username or password.'
+          : 'Could not sign in. Check your username and password and try again.';
       err.classList.remove('hidden');
       return;
     }
     if ($('remember-user').checked) localStorage.setItem(REMEMBER_KEY, username);
     else localStorage.removeItem(REMEMBER_KEY);
+    loginAttempt = true;
     start();
   };
 }
-function setLoginMode(mode) { loginMode = mode; loginView(); }
+function authEmail(input) {
+  const value = String(input || '').trim().toLowerCase();
+  return value.includes('@') ? value : value + '@crm.local';
+}
+function setLoginMode(mode) {
+  const currentUser = $('login-user')?.value || '';
+  loginMode = mode;
+  loginView();
+  if (currentUser && $('login-user')) $('login-user').value = currentUser;
+}
 
 async function start() {
   const { data } = await db.auth.getSession();
@@ -393,10 +429,23 @@ async function start() {
   me = profile.data;
   if (!me.active) {
     await db.auth.signOut();
-    return loginView('Account not active. Ask an admin to activate it.');
+    return loginView('This account is not active. Ask an administrator to activate it.');
   }
-  if (loginMode === 'admin' && me.role !== 'admin') toast('Signed in as caller. Opening the caller workspace.', 'info');
-  view = me.role === 'admin' ? 'leads' : 'leads';
+  if (loginAttempt && loginMode === 'admin' && me.role !== 'admin') {
+    loginAttempt = false;
+    await db.auth.signOut();
+    me = null;
+    return loginView('This account is not an administrator. Choose User and sign in again.');
+  }
+  if (loginAttempt && loginMode === 'user' && me.role === 'admin') {
+    loginAttempt = false;
+    await db.auth.signOut();
+    me = null;
+    return loginView('This account is an administrator. Choose Admin and sign in again.');
+  }
+  loginAttempt = false;
+  view = me.role === 'admin' ? 'leads' : 'dashboard';
+  onBreak = false;
   attDate = todayStr();
   attMonth = todayStr().slice(0, 7);
   renderShell();
@@ -412,55 +461,92 @@ function navItems() {
       ['users', 'Users', 'users'],
       ['attendance', 'Attendance', 'calendar-check'],
       ['team', 'Team', 'trophy'],
-      ['settings', 'Hours', 'clock']
+      ['qup', 'QUP', 'target'],
+      ['settings', 'Settings', 'settings']
     ];
   }
-  return [['leads', 'Workspace', 'phone'], ['attendance', 'My day', 'calendar-check']];
+  return [
+    ['dashboard', 'My Dashboard', 'layout-dashboard'],
+    ['leads', 'My Leads', 'users'],
+    ['history', 'My Call History', 'phone-call'],
+    ['qup', 'My Performance', 'target'],
+    ['profile', 'My Profile', 'user']
+  ];
+}
+function avatarHtml(user, size = 'h-9 w-9') {
+  const name = displayName(user);
+  if (user?.photo_url) return `<img src="${esc(user.photo_url)}" alt="${esc(name)}" class="avatar ${size}">`;
+  return `<span class="avatar ${size}">${esc(initials(name))}</span>`;
+}
+function pageTitle() {
+  if (me?.role !== 'admin') return 'Telecaller Dashboard';
+  return ({ leads: 'Admin Leads', users: 'Users', attendance: 'Attendance', team: 'Team', qup: 'QUP', settings: 'Admin Settings' })[view] || 'Admin Panel';
+}
+function presenceOnline() {
+  return me?.role === 'caller' ? !!presence.online && !onBreak : true;
+}
+function workingSecondsNow() {
+  const base = Number(presence.working_seconds || 0);
+  if (!presenceOnline()) return base;
+  return base + Math.max(0, Math.floor((Date.now() - presenceTick) / 1000));
+}
+function formatDuration(total) {
+  const s = Math.max(0, Number(total) || 0);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return [h, m, sec].map((n) => String(n).padStart(2, '0')).join(':');
 }
 
 function renderShell() {
   const items = navItems();
+  const online = presenceOnline();
+  const mobileItems = me.role === 'admin' ? items : [...items, ['logout', 'Logout', 'log-out']];
   root.innerHTML = `
     <div class="min-h-screen lg:flex bg-canvas">
-      <aside class="hidden lg:flex lg:flex-col ${sidebarOpen ? 'w-64' : 'w-20'} bg-ink text-white sticky top-0 h-screen p-3">
+      <aside class="hidden lg:flex lg:flex-col ${sidebarOpen ? 'w-64' : 'w-20'} bg-white border-r border-slate-200 sticky top-0 h-screen p-3">
         <div class="flex items-center gap-3 px-2 py-3">
-          <div class="h-10 w-10 rounded-2xl border border-gold/40 text-gold flex items-center justify-center"><i data-lucide="shield" class="w-5 h-5"></i></div>
-          ${sidebarOpen ? '<div><div class="text-[10px] tracking-[0.22em] text-gold">FUTURE SHIELD</div><div class="font-display text-xl leading-none">Work Flow</div></div>' : ''}
+          <div class="h-10 w-10 rounded-2xl bg-brand text-white flex items-center justify-center"><i data-lucide="phone-call" class="w-5 h-5"></i></div>
+          ${sidebarOpen ? `<div><div class="text-[10px] tracking-[0.18em] text-brand font-bold">${me.role === 'admin' ? 'ADMIN PANEL' : 'TELECALLER'}</div><div class="font-extrabold text-lg leading-none">Future Shield</div></div>` : ''}
         </div>
-        <div class="gold-line mx-2 my-2"></div>
         <nav class="mt-3 space-y-1 flex-1">
-          ${items.map(([id, label, icon]) => `<button onclick="setView('${id}')" class="w-full flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium ${view === id ? 'bg-white/10 text-gold' : 'text-white/70 hover:bg-white/5 hover:text-white'}"><i data-lucide="${icon}" class="w-4 h-4"></i>${sidebarOpen ? label : ''}</button>`).join('')}
+          ${items.map(([id, label, icon]) => `<button onclick="setView('${id}')" class="w-full flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium ${view === id ? 'bg-blue-50 text-brand' : 'text-slate-600 hover:bg-slate-50 hover:text-ink'}"><i data-lucide="${icon}" class="w-4 h-4"></i>${sidebarOpen ? label : ''}</button>`).join('')}
         </nav>
-        <button onclick="toggleSidebar()" class="rounded-xl border border-white/10 px-3 py-2 text-sm text-white/70">${sidebarOpen ? 'Collapse' : '»'}</button>
+        <button onclick="logout()" class="w-full flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-rose-600 hover:bg-rose-50"><i data-lucide="log-out" class="w-4 h-4"></i>${sidebarOpen ? 'Logout' : ''}</button>
+        <button onclick="toggleSidebar()" class="mt-2 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-500">${sidebarOpen ? 'Collapse' : '»'}</button>
       </aside>
       <div class="flex-1 min-w-0">
-        <header class="sticky top-0 z-40 border-b border-[#e7dfd0] bg-[#f7f3ea]/90 backdrop-blur">
+        <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
           <div class="px-3 sm:px-5 py-3">
-            <div class="flex items-center gap-2">
-              <div class="lg:hidden h-9 w-9 rounded-xl bg-ink text-gold flex items-center justify-center"><i data-lucide="shield" class="w-4 h-4"></i></div>
-              <div class="h-9 w-9 rounded-full bg-ink text-gold flex items-center justify-center text-xs font-bold">${esc(initials(displayName(me)))}</div>
+            <div class="flex items-center gap-3">
               <div class="min-w-0 flex-1">
-                <div class="font-semibold leading-tight truncate">${esc(displayName(me))}</div>
-                <div class="text-xs text-slate-500 truncate lg:hidden">${esc(APP_NAME)}</div>
-                <div class="text-xs text-slate-500 truncate hidden lg:block">${esc(me.username)} · ${esc(APP_NAME)}</div>
+                <div class="font-extrabold leading-tight truncate">${esc(pageTitle())}</div>
+                <div class="mt-1 flex flex-wrap items-center gap-2">
+                  <span id="presence-pill" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${online ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">
+                    <span class="h-1.5 w-1.5 rounded-full ${online ? 'bg-emerald-500' : 'bg-slate-400'}"></span>${online ? 'Online' : 'Offline'}
+                  </span>
+                  <span id="hours-pill" class="inline-flex rounded-full px-2 py-1 text-[11px] font-semibold ${inWorkingHours() ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">${hoursLabel()}</span>
+                </div>
               </div>
-              <button onclick="load()" class="inline-flex items-center gap-1 rounded-xl border border-[#e7dfd0] bg-white px-2.5 py-2 text-sm text-slate-700" title="Refresh">
-                <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
-                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-              </button>
-              <button onclick="logout()" class="rounded-xl bg-ink text-gold px-3 py-2 text-sm font-medium">Logout</button>
-            </div>
-            <div class="mt-2 flex flex-wrap items-center gap-2">
-              <span class="rounded-full px-2.5 py-1 text-xs font-semibold ${me.role === 'admin' ? 'bg-ink text-gold' : 'bg-white text-ink ring-1 ring-[#e7dfd0]'}">${me.role === 'admin' ? 'Admin' : 'Caller'}</span>
-              <span id="hours-pill" class="inline-flex rounded-full px-2 py-1 text-[11px] sm:text-xs font-semibold ${inWorkingHours() ? 'bg-emerald-50 text-emerald-700' : 'bg-white text-slate-600 ring-1 ring-[#e7dfd0]'}">${hoursLabel()}</span>
+              <div class="flex items-center gap-2">
+                <div class="text-right hidden sm:block">
+                  <div class="text-sm font-semibold leading-tight">${esc(displayName(me))}</div>
+                  <div class="text-[11px] text-slate-500">${esc(me.username)}</div>
+                </div>
+                ${avatarHtml(me)}
+                <button onclick="load()" class="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-700" title="Refresh">
+                  <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                </button>
+                ${me.role === 'admin' ? `<button onclick="logout()" class="lg:hidden rounded-xl bg-brand text-white px-3 py-2 text-sm font-medium">Logout</button>` : ''}
+              </div>
             </div>
           </div>
         </header>
         <main id="main" class="px-3 sm:px-5 py-5 safe-bottom lg:pb-8"></main>
       </div>
     </div>
-    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#e7dfd0] bg-[#f7f3ea]/95 backdrop-blur grid" style="grid-template-columns: repeat(${items.length}, minmax(0,1fr))">
-      ${items.map(([id, label, icon]) => `<button onclick="setView('${id}')" class="py-2.5 text-[11px] font-medium ${view === id ? 'text-ink' : 'text-slate-500'}"><i data-lucide="${icon}" class="w-4 h-4 mx-auto mb-0.5 ${view === id ? 'text-gold' : ''}"></i>${label}</button>`).join('')}
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur grid" style="grid-template-columns: repeat(${mobileItems.length}, minmax(0,1fr))">
+      ${mobileItems.map(([id, label, icon]) => `<button onclick="${id === 'logout' ? 'logout()' : `setView('${id}')`}" class="py-2.5 text-[10px] font-medium ${view === id ? 'text-brand' : 'text-slate-500'}"><i data-lucide="${icon}" class="w-4 h-4 mx-auto mb-0.5"></i>${label.replace('My ', '')}</button>`).join('')}
     </nav>`;
   icons();
   renderMain();
@@ -477,16 +563,21 @@ async function load() {
     users = ok(await db.from('profiles').select().order('username'));
     const settingsRes = await db.from('crm_settings').select().eq('id', 1).maybeSingle();
     if (!settingsRes.error && settingsRes.data) settings = settingsRes.data;
+    const tplRes = await db.from('wa_templates').select().order('sort_order');
+    waTemplates = tplRes.error ? [] : (tplRes.data || []);
+    callRows = await fetchAll('calls', 'at');
     if (me.role === 'admin') {
-      callRows = await fetchAll('calls', 'at');
       try { attendance = await fetchAll('attendance', 'work_date'); }
       catch (e) { attendance = []; toast('Run migration.sql to enable attendance.', 'warn'); }
       const logs = await db.from('activity_logs').select().order('at', { ascending: false }).limit(200);
       activity = logs.error ? [] : (logs.data || []);
     } else {
-      callRows = [];
       const mine = await db.from('attendance').select().eq('user_id', me.id).order('work_date', { ascending: false }).limit(40);
       attendance = mine.error ? [] : (mine.data || []);
+      const meRow = users.find((u) => u.id === me.id);
+      if (meRow) me = { ...me, ...meRow };
+      await refreshQueue();
+      await heartbeat(true);
     }
     historyCache = {};
   } catch (e) {
@@ -509,6 +600,10 @@ function renderMain(skel) {
   if (view === 'attendance') return renderAttendance(main);
   if (view === 'settings' && me.role === 'admin') return renderSettings(main);
   if (view === 'team' && me.role === 'admin') return renderTeam(main);
+  if (view === 'qup') return renderQup(main);
+  if (view === 'dashboard' && me.role !== 'admin') return renderCallerDashboard(main);
+  if (view === 'history' && me.role !== 'admin') return renderCallHistory(main);
+  if (view === 'profile' && me.role !== 'admin') return renderProfile(main);
   renderLeads(main);
 }
 
@@ -516,8 +611,8 @@ function renderLeads(main) {
   main.innerHTML = `
     <div id="kpis" class="grid grid-cols-2 lg:grid-cols-6 gap-2 sm:gap-3 mb-4"></div>
     <div class="mb-4">
-      <div class="text-[11px] tracking-[0.22em] text-gold font-semibold">OPERATIONS</div>
-      <h2 class="font-display text-3xl leading-none mt-1">${me.role === 'admin' ? 'Lead command' : 'Caller workspace'}</h2>
+      <div class="page-kicker">OPERATIONS</div>
+      <h2 class="page-title">${me.role === 'admin' ? 'Lead command' : 'My Leads'}</h2>
     </div>
     <div class="panel p-3 sm:p-4 mb-3">
       <div id="tabs" class="flex gap-2 overflow-x-auto pb-2"></div>
@@ -531,12 +626,12 @@ function renderLeads(main) {
         <select id="filter-caller" class="field ${me.role === 'admin' ? '' : 'hidden'}"></select>
       </div>
       <div class="mt-3 flex flex-wrap gap-2">
-        ${me.role === 'admin' || settings.allow_caller_add_leads ? `<button onclick="openAddLead()" class="btn-primary text-sm"><i data-lucide="plus" class="w-4 h-4"></i> Add lead</button>` : ''}
+        ${me.role === 'admin' || me.role === 'caller' ? `<button onclick="openAddLead()" class="btn-primary text-sm"><i data-lucide="plus" class="w-4 h-4"></i> ${me.role === 'caller' ? 'Add Lead' : 'Add lead'}</button>` : ''}
         ${me.role === 'admin' ? `<button onclick="exportCsv()" class="btn-ghost text-sm"><i data-lucide="download" class="w-4 h-4"></i> Export CSV</button>` : ''}
       </div>
     </div>
     ${me.role === 'admin' ? `<details class="panel p-3 sm:p-4 mb-3"><summary class="cursor-pointer font-semibold">Import leads</summary><div id="import-box" class="mt-3"></div></details>` : ''}
-    <div id="bulk-bar" class="hidden sticky top-[61px] z-30 mb-3 rounded-2xl bg-ink text-gold p-3 shadow-lg"></div>
+    <div id="bulk-bar" class="hidden sticky top-[61px] z-30 mb-3 rounded-2xl bg-brand text-white p-3 shadow-lg"></div>
     <div id="list-meta" class="text-sm text-slate-500 mb-2"></div>
     <div id="lead-list"></div>`;
   icons();
@@ -604,10 +699,10 @@ function renderKpis() {
     ['Total premium', inr(sold.reduce((s, l) => s + Number(l.premium || 0), 0))]
   ];
   box.innerHTML = items.map(([label, value], i) => `
-    <div class="rounded-2xl bg-white p-3 sm:p-4 shadow-card ring-1 ring-[#e7dfd0] ${i === 5 ? 'col-span-2 lg:col-span-1' : ''}">
-      <div class="h-0.5 w-8 rounded-full bg-gold mb-3"></div>
+    <div class="rounded-2xl bg-white p-3 sm:p-4 shadow-card ring-1 ring-slate-200 ${i === 5 ? 'col-span-2 lg:col-span-1' : ''}">
+      <div class="h-0.5 w-8 rounded-full bg-brand mb-3"></div>
       <div class="text-slate-500 text-xs font-medium tracking-wide uppercase">${label}</div>
-      <div class="mt-2 font-display text-3xl tracking-tight">${value}</div>
+      <div class="mt-2 text-3xl font-extrabold tracking-tight">${value}</div>
     </div>`).join('');
 }
 function renderTabs() {
@@ -659,8 +754,8 @@ function cardHtml(l) {
       </div>
       <div class="mt-3 flex flex-wrap gap-2">
         ${canDial ? `<a href="tel:${esc(l.phone)}" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-700 text-white px-4 py-2.5 text-sm font-semibold min-w-[7.5rem]"><i data-lucide="phone" class="w-4 h-4"></i> Call</a>` : ''}
-        ${canDial ? `<a href="${waLink(l, WA_TEMPLATES[0].text)}" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#128C7E] text-white px-4 py-2.5 text-sm font-semibold min-w-[7.5rem]"><i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp</a>` : ''}
-        ${canDial ? `<select onchange="openTemplate(${l.id}, this.value); this.selectedIndex=0" class="field w-auto"><option value="">Template</option>${WA_TEMPLATES.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join('')}</select>` : ''}
+        ${canDial ? `<a href="${waLink(l, templateList()[0]?.body || WA_TEMPLATES[0].text)}" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#128C7E] text-white px-4 py-2.5 text-sm font-semibold min-w-[7.5rem]"><i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp</a>` : ''}
+        ${canDial ? `<select onchange="openTemplate(${l.id}, this.value); this.selectedIndex=0" class="field w-auto"><option value="">Template</option>${templateList().map((t) => `<option value="${esc(t.id)}">${esc(t.title || t.label)}</option>`).join('')}</select>` : ''}
         ${mine ? `<button onclick="quickStatus(${l.id}, 'No Answer')" class="btn-ghost text-sm">No Answer</button>` : ''}
         ${mine ? `<button onclick="quickStatus(${l.id}, 'Follow Up')" class="rounded-xl bg-amber-50 text-amber-800 px-3 py-2.5 text-sm font-medium ring-1 ring-amber-200">Follow Up Tomorrow</button>` : ''}
         ${mine ? `<button onclick="toggleExpand(${l.id})" class="btn-ghost text-sm">${open ? 'Hide update' : 'Log call'}</button>` : ''}
@@ -672,36 +767,50 @@ function cardHtml(l) {
       ${hist ? historyHtml(l.id) : ''}
     </article>`;
 }
+function templateList() {
+  if (waTemplates.length) return waTemplates.filter((t) => t.lang === 'en' || !t.lang);
+  return WA_TEMPLATES.map((t) => ({ id: t.id, title: t.label, body: t.text, lang: 'en' }));
+}
 function fillTemplate(text, l) {
-  return text.replaceAll('{name}', l.name || 'there').replaceAll('{product}', l.product || 'your enquiry').replaceAll('{caller}', displayName(me));
+  return String(text || '')
+    .replaceAll('{name}', l.name || 'there')
+    .replaceAll('{customer_name}', l.name || 'there')
+    .replaceAll('{product}', l.product || 'your enquiry')
+    .replaceAll('{plan_name}', l.plan_name || l.product || 'your plan')
+    .replaceAll('{plan_link}', l.plan_link || '')
+    .replaceAll('{caller}', displayName(me))
+    .replaceAll('{caller_name}', displayName(me))
+    .replaceAll('{company_name}', settings.company_name || APP_NAME)
+    .replaceAll('{official_number}', settings.official_number || '')
+    .replaceAll('{followup_date}', l.follow_up || todayStr());
 }
 function waLink(l, text) { return 'https://wa.me/' + waNumber(l.phone) + '?text=' + encodeURIComponent(fillTemplate(text, l)); }
 function openTemplate(id, tplId) {
-  const l = leads.find((x) => x.id === id);
-  const tpl = WA_TEMPLATES.find((t) => t.id === tplId);
-  if (l && tpl) window.open(waLink(l, tpl.text), '_blank', 'noopener');
+  const l = leads.find((x) => x.id === id) || queueRows.find((x) => x.id === id);
+  const tpl = templateList().find((t) => String(t.id) === String(tplId) || t.slug === tplId);
+  if (l && tpl) window.open(waLink(l, tpl.body || tpl.text), '_blank', 'noopener');
 }
 function updateForm(l) {
   return `
-    <div class="mt-3 rounded-xl bg-[#f7f3ea] p-3 grid gap-2">
+    <div class="mt-3 rounded-xl bg-slate-50 p-3 grid gap-2">
       <select id="st-${l.id}" class="field">${STATUS.map((s) => `<option ${s === l.status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
       <input id="fu-${l.id}" type="date" value="${esc(l.follow_up || '')}" class="field">
       <div class="flex flex-wrap gap-2">
-        <button type="button" onclick="$('fu-${l.id}').value='${addDays(1)}'" class="rounded-lg bg-white ring-1 ring-[#e7dfd0] px-2.5 py-1.5 text-xs">Tomorrow</button>
-        <button type="button" onclick="$('fu-${l.id}').value='${addDays(3)}'" class="rounded-lg bg-white ring-1 ring-[#e7dfd0] px-2.5 py-1.5 text-xs">+3 Days</button>
-        <button type="button" onclick="$('fu-${l.id}').value='${nextWeek()}'" class="rounded-lg bg-white ring-1 ring-[#e7dfd0] px-2.5 py-1.5 text-xs">Next Week</button>
+        <button type="button" onclick="$('fu-${l.id}').value='${addDays(1)}'" class="rounded-lg bg-white ring-1 ring-[#e2e8f0] px-2.5 py-1.5 text-xs">Tomorrow</button>
+        <button type="button" onclick="$('fu-${l.id}').value='${addDays(3)}'" class="rounded-lg bg-white ring-1 ring-[#e2e8f0] px-2.5 py-1.5 text-xs">+3 Days</button>
+        <button type="button" onclick="$('fu-${l.id}').value='${nextWeek()}'" class="rounded-lg bg-white ring-1 ring-[#e2e8f0] px-2.5 py-1.5 text-xs">Next Week</button>
       </div>
       <input id="pr-${l.id}" type="number" min="0" value="${esc(l.premium || '')}" placeholder="Premium ₹" class="field">
-      <textarea id="rm-${l.id}" rows="2" placeholder="Remarks" class="field">${esc(l.remarks || '')}</textarea>
+      <textarea id="rm-${l.id}" rows="2" placeholder="What did the customer say?" class="field">${esc(l.remarks || '')}</textarea>
       <button id="sv-${l.id}" onclick="saveCall(${l.id})" class="btn-primary text-sm">Save call</button>
     </div>`;
 }
 function historyHtml(id) {
   const rows = historyCache[id];
   if (!rows) return `<div class="mt-3 text-sm text-slate-500">Loading history…</div>`;
-  if (!rows.length) return `<div class="mt-3 rounded-xl bg-[#f7f3ea] p-3 text-sm text-slate-500">No calls yet</div>`;
-  return `<div class="mt-3 rounded-xl bg-[#f7f3ea] p-3 space-y-2">${rows.map((x) => `
-    <div class="text-sm border-b border-[#e7dfd0] last:border-0 pb-2 last:pb-0">
+  if (!rows.length)   return `<div class="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-500">No calls yet</div>`;
+  return `<div class="mt-3 rounded-xl bg-slate-50 p-3 space-y-2">${rows.map((x) => `
+    <div class="text-sm border-b border-slate-200 last:border-0 pb-2 last:pb-0">
       <div class="font-medium">${esc(new Date(x.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))} · ${esc(userName(x.caller))}</div>
       <div class="text-slate-600">${esc(x.status)}${x.remarks ? ' — ' + esc(x.remarks) : ''}</div>
     </div>`).join('')}</div>`;
@@ -724,7 +833,7 @@ function renderBulk() {
   if (!bar) return;
   if (me.role !== 'admin' || !selected.size) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
   bar.classList.remove('hidden');
-  bar.innerHTML = `<div class="flex flex-col sm:flex-row gap-2 sm:items-center"><div class="font-medium flex-1">${selected.size} selected</div><select id="bulk-caller" class="rounded-xl px-3 py-2 text-sm text-ink">${users.filter((u) => u.active).map((u) => `<option value="${esc(u.id)}">${esc(displayName(u))}</option>`).join('')}</select><button onclick="bulkReassign()" class="rounded-xl bg-gold text-ink px-3 py-2 text-sm font-semibold">Reassign</button><button onclick="selected.clear(); renderList();" class="rounded-xl border border-white/20 px-3 py-2 text-sm">Clear</button></div>`;
+  bar.innerHTML = `<div class="flex flex-col sm:flex-row gap-2 sm:items-center"><div class="font-medium flex-1">${selected.size} selected</div><select id="bulk-caller" class="rounded-xl px-3 py-2 text-sm text-ink">${users.filter((u) => u.active).map((u) => `<option value="${esc(u.id)}">${esc(displayName(u))}</option>`).join('')}</select><button onclick="bulkReassign()" class="rounded-xl bg-white text-brand px-3 py-2 text-sm font-semibold">Reassign</button><button onclick="selected.clear(); renderList();" class="rounded-xl border border-white/20 px-3 py-2 text-sm">Clear</button></div>`;
 }
 async function bulkReassign() {
   const caller = $('bulk-caller')?.value;
@@ -746,7 +855,8 @@ async function saveCall(id, preset) {
   const follow = preset?.follow !== undefined ? preset.follow : ($('fu-' + id)?.value || null);
   const premium = preset?.premium !== undefined ? preset.premium : Number($('pr-' + id)?.value) || 0;
   const remarks = preset?.remarks !== undefined ? preset.remarks : ($('rm-' + id)?.value || '');
-  if (status === 'Follow Up' && !follow) return toast('Choose a follow-up date', 'error');
+  if ((status === 'Follow Up' || status === 'Interested') && !follow) return toast('Choose a follow-up date', 'error');
+  if (me.role !== 'admin' && !String(remarks || '').trim()) return toast('Enter a note describing what the customer said', 'error');
   if (l.status === 'Do Not Call') return toast('Do Not Call leads cannot be called again', 'error');
   if (me.role !== 'admin' && settings.enforce_calling_hours !== false && !inWorkingHours()) return toast('Calling is allowed only during working hours', 'error');
   const btn = $('sv-' + id);
@@ -773,12 +883,12 @@ function openAddLead() {
   const assignField = me.role === 'admin'
     ? `<select id="add-assign" class="field">${users.filter((u) => u.active).map((u) => `<option value="${esc(u.id)}">${esc(displayName(u))}</option>`).join('')}</select>`
     : `<input type="hidden" id="add-assign" value="${esc(me.id)}"><p class="text-sm text-slate-500">This lead will be assigned to you.</p>`;
-  openModal(`<div class="p-5"><div class="flex items-center justify-between mb-4"><h2 class="font-display text-2xl">Add lead</h2><button onclick="closeModal()" class="text-slate-500">Close</button></div>
+  openModal(`<div class="p-5"><div class="flex items-center justify-between mb-4"><h2 class="text-2xl font-extrabold">${me.role === 'caller' ? 'Add Lead (Reference Lead)' : 'Add lead'}</h2><button onclick="closeModal()" class="text-slate-500">Close</button></div>
     <div class="grid gap-3">
-      <input id="add-name" placeholder="Name" class="field">
-      <input id="add-phone" placeholder="10-digit phone" inputmode="numeric" class="field">
-      <input id="add-place" placeholder="Place" class="field">
-      <input id="add-product" placeholder="Product" class="field">
+      <input id="add-name" placeholder="Customer Name" class="field">
+      <input id="add-phone" placeholder="Phone Number" inputmode="numeric" class="field">
+      ${me.role === 'admin' ? `<input id="add-place" placeholder="Place" class="field">` : ''}
+      <input id="add-product" placeholder="Product/Service" class="field">
       ${assignField}
       <button id="add-save" onclick="saveNewLead()" class="btn-primary">Save lead</button>
     </div></div>`);
@@ -787,7 +897,16 @@ async function saveNewLead() {
   const phone = tenDigit($('add-phone').value);
   if (!/^\d{10}$/.test(phone)) return toast('Enter a valid 10-digit phone number', 'error');
   if (leads.some((l) => tenDigit(l.phone) === phone)) return toast('This phone number already exists', 'error');
-  const row = { name: $('add-name').value.trim(), phone, place: $('add-place').value.trim(), product: $('add-product').value.trim(), assigned_to: $('add-assign').value || me.id, status: 'New' };
+  if (me.role === 'caller') {
+    const res = await db.rpc('add_reference_lead', { p_name: $('add-name').value.trim(), p_phone: phone, p_product: $('add-product').value.trim() });
+    if (res.error) {
+      if (/duplicate|unique/i.test(res.error.message)) return toast('This phone number already exists', 'error');
+      return toast(res.error.message, 'error');
+    }
+    closeModal(); toast('Reference lead locked to you', 'success'); load();
+    return;
+  }
+  const row = { name: $('add-name').value.trim(), phone, place: $('add-place')?.value.trim() || '', product: $('add-product').value.trim(), assigned_to: $('add-assign').value || me.id, status: 'New' };
   const res = await db.from('leads').insert(row).select();
   if (res.error) {
     if (/duplicate|unique/i.test(res.error.message)) return toast('This phone number already exists', 'error');
@@ -798,7 +917,7 @@ async function saveNewLead() {
 function openEditLead(id) {
   const l = leads.find((x) => x.id === id);
   if (!l) return;
-  openModal(`<div class="p-5"><div class="flex items-center justify-between mb-4"><h2 class="font-display text-2xl">Edit lead</h2><button onclick="closeModal()" class="text-slate-500">Close</button></div>
+  openModal(`<div class="p-5"><div class="flex items-center justify-between mb-4"><h2 class="font-extrabold text-2xl">Edit lead</h2><button onclick="closeModal()" class="text-slate-500">Close</button></div>
     <div class="grid gap-3">
       <input id="ed-name" value="${esc(l.name || '')}" class="field">
       <input id="ed-phone" value="${esc(l.phone || '')}" class="field">
@@ -861,6 +980,7 @@ function renderImport() {
   const box = $('import-box');
   if (!box) return;
   box.innerHTML = `
+    <p class="text-sm text-slate-500 mb-2">Bulk upload assigns each lead exclusively to one telecaller. Other telecallers cannot see or work those leads.</p>
     <textarea id="import-text" rows="6" class="field" placeholder="Paste from Google Sheets (tabs) or CSV: Name, Phone, Place, Product">${esc(importDraft.text)}</textarea>
     <div class="mt-2 flex flex-wrap gap-2"><button onclick="previewImport()" class="btn-ghost text-sm">Preview</button></div>
     <div id="import-preview" class="mt-2"></div>
@@ -871,7 +991,7 @@ function renderImport() {
       </select>
       <select id="import-one" class="field ${importDraft.mode === 'one' ? '' : 'hidden'}">${users.filter((u) => u.active).map((u) => `<option value="${esc(u.id)}">${esc(displayName(u))}</option>`).join('')}</select>
     </div>
-    <div id="import-callers" class="mt-2 flex flex-wrap gap-2 ${importDraft.mode === 'split' ? '' : 'hidden'}">${callers().map((u) => `<label class="inline-flex items-center gap-1.5 rounded-full bg-[#f3eee3] px-3 py-1.5 text-sm"><input type="checkbox" class="import-caller" value="${esc(u.id)}" checked> ${esc(displayName(u))}</label>`).join('')}</div>
+    <div id="import-callers" class="mt-2 flex flex-wrap gap-2 ${importDraft.mode === 'split' ? '' : 'hidden'}">${callers().map((u) => `<label class="inline-flex items-center gap-1.5 rounded-full bg-[#eef2f7] px-3 py-1.5 text-sm"><input type="checkbox" class="import-caller" value="${esc(u.id)}" checked> ${esc(displayName(u))}</label>`).join('')}</div>
     <button onclick="runImport()" class="btn-primary mt-3 text-sm">Import valid rows</button>`;
   $('import-text').oninput = () => { importDraft.text = $('import-text').value; };
   $('import-mode').onchange = () => {
@@ -887,7 +1007,7 @@ function previewImport() {
   const box = $('import-preview');
   if (!box) return rows;
   box.innerHTML = `<p class="text-sm text-slate-600">${rows.filter((r) => !r.issue).length} valid · ${rows.filter((r) => r.issue === 'Invalid phone').length} invalid · ${rows.filter((r) => r.issue === 'Duplicate').length} duplicate</p>
-    <div class="mt-2 max-h-56 overflow-auto rounded-xl ring-1 ring-[#e7dfd0]"><table class="w-full text-xs"><thead class="bg-[#f7f3ea] text-left"><tr><th class="p-2">#</th><th class="p-2">Name</th><th class="p-2">Phone</th><th class="p-2">Place</th><th class="p-2">Product</th><th class="p-2">Status</th></tr></thead>
+    <div class="mt-2 max-h-56 overflow-auto rounded-xl ring-1 ring-[#e2e8f0]"><table class="w-full text-xs"><thead class="bg-[#F8FAFC] text-left"><tr><th class="p-2">#</th><th class="p-2">Name</th><th class="p-2">Phone</th><th class="p-2">Place</th><th class="p-2">Product</th><th class="p-2">Status</th></tr></thead>
     <tbody>${rows.slice(0, 80).map((r) => `<tr class="border-t ${r.issue ? 'bg-rose-50' : ''}"><td class="p-2">${r.i}</td><td class="p-2">${esc(r.name)}</td><td class="p-2">${esc(r.phone)}</td><td class="p-2">${esc(r.place)}</td><td class="p-2">${esc(r.product)}</td><td class="p-2">${esc(r.issue || 'Ready')}</td></tr>`).join('')}</tbody></table></div>`;
   return rows;
 }
@@ -965,7 +1085,7 @@ function renderTeam(main) {
     </div>
     <div class="mt-4 panel p-4">
       <h3 class="font-semibold mb-2">Idle warnings today</h3>
-      ${activity.filter((a) => a.kind === 'idle_warning' && istParts(new Date(a.at)).date === todayStr()).map((a) => `<div class="text-sm py-1 border-b border-[#efe8d8]">${esc(userName(a.user_id))} · ${esc(new Date(a.at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }))}</div>`).join('') || '<p class="text-sm text-slate-500">No idle warnings today.</p>'}
+      ${activity.filter((a) => a.kind === 'idle_warning' && istParts(new Date(a.at)).date === todayStr()).map((a) => `<div class="text-sm py-1 border-b border-[#e2e8f0]">${esc(userName(a.user_id))} · ${esc(new Date(a.at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }))}</div>`).join('') || '<p class="text-sm text-slate-500">No idle warnings today.</p>'}
     </div>`;
 }
 function setPeriod(p) { reportPeriod = p; renderMain(); }
@@ -1007,13 +1127,14 @@ function genPassword() {
 }
 function openUserForm(id) {
   const u = users.find((x) => x.id === id) || { full_name: '', username: '', phone: '', role: 'caller', active: true };
-  openModal(`<div class="p-5"><div class="flex items-center justify-between mb-4"><h2 class="font-display text-2xl">${id ? 'Edit user' : 'Add user'}</h2><button onclick="closeModal()" class="text-slate-500">Close</button></div>
+  openModal(`<div class="p-5"><div class="flex items-center justify-between mb-4"><h2 class="font-extrabold text-2xl">${id ? 'Edit user' : 'Add user'}</h2><button onclick="closeModal()" class="text-slate-500">Close</button></div>
     <div class="grid gap-3">
       <input id="uf-name" value="${esc(u.full_name || '')}" placeholder="Full name" class="field">
       <input id="uf-user" value="${esc(u.username || '')}" placeholder="Username" class="field">
       ${id ? '' : `<div class="flex gap-2"><input id="uf-pass" placeholder="Password" class="field flex-1"><button type="button" onclick="$('uf-pass').value=genPassword()" class="btn-ghost text-sm">Generate</button></div>`}
       <select id="uf-role" class="field"><option value="caller" ${u.role === 'caller' ? 'selected' : ''}>Caller</option><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option></select>
       <input id="uf-phone" value="${esc(u.phone || '')}" placeholder="Phone" class="field">
+      ${id ? `<label class="text-sm">Joined date<input id="uf-joined" type="date" value="${esc((u.joined_at || '').slice(0, 10))}" class="field mt-1"></label>` : ''}
       <label class="flex items-center gap-2 text-sm"><input id="uf-active" type="checkbox" ${u.active ? 'checked' : ''}> Active</label>
       <button onclick="saveUser('${id || ''}')" class="btn-primary">Save user</button>
       ${id ? `<button onclick="openResetPassword('${id}')" class="btn-ghost">Reset password</button>` : ''}
@@ -1022,13 +1143,16 @@ function openUserForm(id) {
 async function saveUser(id) {
   const payload = { full_name: $('uf-name').value.trim(), username: $('uf-user').value.trim().toLowerCase(), role: $('uf-role').value, phone: $('uf-phone').value.trim(), active: $('uf-active').checked };
   try {
-    if (id) await invokeAdmin({ action: 'update', id, ...payload });
-    else await invokeAdmin({ action: 'create', ...payload, password: $('uf-pass').value });
+    if (id) {
+      await invokeAdmin({ action: 'update', id, ...payload });
+      const joined = $('uf-joined')?.value;
+      if (joined) ok(await db.from('profiles').update({ joined_at: joined + 'T00:00:00+05:30' }).eq('id', id));
+    } else await invokeAdmin({ action: 'create', ...payload, password: $('uf-pass').value });
     closeModal(); toast(id ? 'User updated' : 'User created', 'success'); load();
   } catch (e) {}
 }
 function openResetPassword(id) {
-  openModal(`<div class="p-5"><h2 class="font-display text-2xl mb-3">Reset password</h2>
+  openModal(`<div class="p-5"><h2 class="font-extrabold text-2xl mb-3">Reset password</h2>
     <div class="flex gap-2 mb-3"><input id="rp-pass" placeholder="New password" class="field flex-1"><button type="button" onclick="$('rp-pass').value=genPassword()" class="btn-ghost text-sm">Generate</button></div>
     <button onclick="resetPassword('${id}')" class="btn-primary w-full">Update password</button></div>`);
 }
@@ -1041,7 +1165,7 @@ async function resetPassword(id) {
 function openDeleteUser(id) {
   const u = users.find((x) => x.id === id);
   const options = users.filter((x) => x.id !== id && x.active).map((x) => `<option value="${esc(x.id)}">${esc(displayName(x))}</option>`).join('');
-  openModal(`<div class="p-5"><h2 class="font-display text-2xl">Delete ${esc(displayName(u))}?</h2>
+  openModal(`<div class="p-5"><h2 class="font-extrabold text-2xl">Delete ${esc(displayName(u))}?</h2>
     <p class="mt-2 text-sm text-slate-600">Reassign this user's leads before deletion so none are left orphaned.</p>
     <select id="del-reassign" class="field mt-3"><option value="">Unassign leads</option>${options}</select>
     <div class="mt-4 flex gap-2"><button onclick="closeModal()" class="btn-ghost flex-1">Cancel</button><button onclick="deleteUser('${id}')" class="flex-1 rounded-xl bg-rose-600 text-white py-2.5 font-semibold">Delete user</button></div></div>`);
@@ -1094,11 +1218,11 @@ function renderAttendance(main) {
       <button onclick="exportAttendance()" class="btn-ghost text-sm">Export CSV</button>
     </div>
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-4">
-      ${[['Present today', present], ['Late', late], ['Absent', absent], ['Auto-approved', auto]].map(([l, v]) => `<div class="panel p-4"><div class="h-0.5 w-8 rounded-full bg-gold mb-3"></div><div class="text-xs text-slate-500 uppercase tracking-wide">${l}</div><div class="font-display text-3xl mt-1">${v}</div></div>`).join('')}
+      ${[['Present today', present], ['Late', late], ['Absent', absent], ['Auto-approved', auto]].map(([l, v]) => `<div class="panel p-4"><div class="h-0.5 w-8 rounded-full bg-brand mb-3"></div><div class="text-xs text-slate-500 uppercase tracking-wide">${l}</div><div class="font-extrabold text-3xl mt-1">${v}</div></div>`).join('')}
     </div>
     <div class="panel table-wrap mb-4">
       <table class="data-table"><thead><tr><th>Name</th><th>Login</th><th>Logout</th><th>Calls</th><th>Idle</th><th>Status</th><th></th></tr></thead>
-      <tbody>${dayRows.map((r) => `<tr><td class="font-medium">${esc(displayName(r.u))}</td><td>${r.rec?.login_at ? esc(new Date(r.rec.login_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })) : '—'}</td><td>${r.rec?.logout_at ? esc(new Date(r.rec.logout_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })) : '—'}</td><td>${r.rec?.calls_made || 0}</td><td>${r.rec?.idle_warnings || 0}</td><td><span class="rounded-full px-2 py-0.5 text-xs font-semibold ${ATT_BADGE[r.status] || 'bg-[#f3eee3]'}">${esc(r.status)}</span></td><td>${r.rec ? `<button onclick="approveAttendance(${r.rec.id})" class="text-ink font-semibold">Approve</button>` : `<button onclick="markAbsent('${r.u.id}')" class="text-rose-600 font-semibold">Mark absent</button>`}</td></tr>`).join('')}</tbody></table>
+      <tbody>${dayRows.map((r) => `<tr><td class="font-medium">${esc(displayName(r.u))}</td><td>${r.rec?.login_at ? esc(new Date(r.rec.login_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })) : '—'}</td><td>${r.rec?.logout_at ? esc(new Date(r.rec.logout_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })) : '—'}</td><td>${r.rec?.calls_made || 0}</td><td>${r.rec?.idle_warnings || 0}</td><td><span class="rounded-full px-2 py-0.5 text-xs font-semibold ${ATT_BADGE[r.status] || 'bg-[#eef2f7]'}">${esc(r.status)}</span></td><td>${r.rec ? `<button onclick="approveAttendance(${r.rec.id})" class="text-ink font-semibold">Approve</button>` : `<button onclick="markAbsent('${r.u.id}')" class="text-rose-600 font-semibold">Mark absent</button>`}</td></tr>`).join('')}</tbody></table>
     </div>
     <div class="panel p-4">
       <h3 class="font-semibold mb-2">Month records (${monthRows.length})</h3>
@@ -1108,7 +1232,7 @@ function renderAttendance(main) {
   $('att-month').onchange = () => { attMonth = $('att-month').value; renderAttendance(main); };
 }
 async function approveAttendance(id) {
-  openModal(`<div class="p-5"><h2 class="font-display text-2xl mb-3">Override attendance</h2>
+  openModal(`<div class="p-5"><h2 class="font-extrabold text-2xl mb-3">Override attendance</h2>
     <select id="att-status" class="field mb-3">${['Present','Late','Half Day','Absent','Approved'].map((s) => `<option>${s}</option>`).join('')}</select>
     <textarea id="att-notes" rows="2" placeholder="Notes" class="field mb-3"></textarea>
     <button onclick="saveAttendanceOverride(${id})" class="btn-primary w-full">Save override</button></div>`);
@@ -1130,21 +1254,38 @@ function exportAttendance() {
 }
 
 function renderSettings(main) {
+  const templates = waTemplates.length ? waTemplates : [];
   main.innerHTML = `
     <div class="mb-4">
       <div class="page-kicker">SETTINGS</div>
-      <h2 class="page-title">Working hours</h2>
+      <h2 class="page-title">Admin settings</h2>
     </div>
-    <div class="panel p-4 max-w-xl">
-      <h2 class="font-semibold mb-4">Shift, days, and inactivity</h2>
-      <div class="grid gap-3">
-        <label class="text-sm">Shift start (IST)<input id="set-start" type="time" value="${esc(hhmm(settings.shift_start))}" class="field mt-1"></label>
-        <label class="text-sm">Shift end (IST)<input id="set-end" type="time" value="${esc(hhmm(settings.shift_end))}" class="field mt-1"></label>
-        <div><div class="text-sm mb-2">Working days</div><div class="flex flex-wrap gap-2">${DAYS.map(([v, l]) => `<label class="inline-flex items-center gap-1.5 rounded-full bg-[#f3eee3] px-3 py-1.5 text-sm"><input type="checkbox" class="set-day" value="${v}" ${workingDays().includes(Number(v)) ? 'checked' : ''}> ${l}</label>`).join('')}</div></div>
-        <label class="text-sm">Idle warning after minutes<input id="set-idle" type="number" min="1" value="${esc(settings.idle_timeout_min)}" class="field mt-1"></label>
-        <label class="text-sm">Late login grace minutes<input id="set-grace" type="number" min="0" value="${esc(settings.grace_min)}" class="field mt-1"></label>
-        <label class="flex items-center gap-2 text-sm"><input id="set-sound" type="checkbox" ${settings.idle_sound ? 'checked' : ''}> Play alert sound on idle warning</label>
-        <button onclick="saveSettings()" class="btn-primary">Save settings</button>
+    <div class="grid gap-4 lg:grid-cols-2">
+      <div class="panel p-4">
+        <h2 class="font-semibold mb-4">Shift, days, and inactivity</h2>
+        <div class="grid gap-3">
+          <label class="text-sm">Shift start (IST)<input id="set-start" type="time" value="${esc(hhmm(settings.shift_start))}" class="field mt-1"></label>
+          <label class="text-sm">Shift end (IST)<input id="set-end" type="time" value="${esc(hhmm(settings.shift_end))}" class="field mt-1"></label>
+          <div><div class="text-sm mb-2">Working days</div><div class="flex flex-wrap gap-2">${DAYS.map(([v, l]) => `<label class="inline-flex items-center gap-1.5 rounded-full bg-[#eef2f7] px-3 py-1.5 text-sm"><input type="checkbox" class="set-day" value="${v}" ${workingDays().includes(Number(v)) ? 'checked' : ''}> ${l}</label>`).join('')}</div></div>
+          <label class="text-sm">Idle timeout minutes<input id="set-idle" type="number" min="1" max="180" value="${esc(settings.idle_timeout_min)}" class="field mt-1"></label>
+          <p class="text-xs text-slate-500">If a telecaller has no calls or dashboard activity for this many minutes, they are marked Offline and working time stops until activity resumes.</p>
+          <label class="text-sm">Late login grace minutes<input id="set-grace" type="number" min="0" value="${esc(settings.grace_min)}" class="field mt-1"></label>
+          <label class="flex items-center gap-2 text-sm"><input id="set-sound" type="checkbox" ${settings.idle_sound ? 'checked' : ''}> Play alert sound on idle warning</label>
+          <label class="text-sm">Official WhatsApp / contact number<input id="set-official" value="${esc(settings.official_number || '')}" class="field mt-1"></label>
+          <button onclick="saveSettings()" class="btn-primary">Save settings</button>
+        </div>
+      </div>
+      <div class="panel p-4">
+        <h2 class="font-semibold mb-2">WhatsApp templates</h2>
+        <p class="text-xs text-slate-500 mb-3">Existing pre-built templates stay available on the active call card. Placeholders include {customer_name}, {caller_name}, {company_name}, and {official_number}.</p>
+        <div class="space-y-3 max-h-[32rem] overflow-y-auto">
+          ${templates.map((t) => `<div class="rounded-xl border border-slate-200 p-3">
+            <div class="text-xs font-semibold text-slate-500">${esc(t.lang || 'en')} · ${esc(t.slug || t.id)}</div>
+            <input id="tpl-title-${t.id}" value="${esc(t.title || '')}" class="field mt-2">
+            <textarea id="tpl-body-${t.id}" rows="3" class="field mt-2">${esc(t.body || '')}</textarea>
+            <button onclick="saveWaTemplate(${t.id})" class="btn-ghost text-sm mt-2">Save template</button>
+          </div>`).join('') || '<p class="text-sm text-slate-500">Run migration.sql to load WhatsApp templates.</p>'}
+        </div>
       </div>
     </div>`;
 }
@@ -1157,12 +1298,21 @@ async function saveSettings() {
     idle_timeout_min: Number($('set-idle').value) || 15,
     grace_min: Number($('set-grace').value) || 0,
     idle_sound: $('set-sound').checked,
+    official_number: $('set-official')?.value.trim() || settings.official_number,
     updated_at: new Date().toISOString()
   };
   ok(await db.from('crm_settings').upsert(payload));
   settings = { ...settings, ...payload };
-  toast('Working hours saved', 'success');
+  toast('Settings saved', 'success');
   renderShell();
+}
+async function saveWaTemplate(id) {
+  const title = $('tpl-title-' + id)?.value.trim();
+  const body = $('tpl-body-' + id)?.value.trim();
+  if (!title || !body) return toast('Template title and message are required', 'error');
+  ok(await db.from('wa_templates').update({ title, body }).eq('id', id));
+  toast('WhatsApp template saved', 'success');
+  load();
 }
 
 async function markLoginAttendance() {
@@ -1204,26 +1354,36 @@ function showIdleWarning() {
 }
 async function resumeWorking() {
   idleOpen = false;
+  onBreak = false;
   idleBanner.classList.add('hidden');
   idleBanner.innerHTML = '';
   closeModal();
   markActive(true);
+  await heartbeat(true);
   await db.from('activity_logs').insert({ user_id: me.id, kind: 'resume', detail: 'Resumed working' });
   toast('Welcome back. Keep calling.', 'success');
+  renderShell();
 }
 function checkIdle() {
   const pill = $('hours-pill');
   if (pill) {
     pill.textContent = hoursLabel();
-    pill.className = `inline-flex rounded-full px-2 py-1 text-[11px] sm:text-xs font-semibold ${inWorkingHours() ? 'bg-emerald-50 text-emerald-700' : 'bg-white text-slate-600 ring-1 ring-[#e7dfd0]'}`;
+    pill.className = `inline-flex rounded-full px-2 py-1 text-[11px] font-semibold ${inWorkingHours() ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`;
   }
+  const presencePill = $('presence-pill');
+  if (presencePill) {
+    const online = presenceOnline();
+    presencePill.className = `inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${online ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`;
+    presencePill.innerHTML = `<span class="h-1.5 w-1.5 rounded-full ${online ? 'bg-emerald-500' : 'bg-slate-400'}"></span>${online ? 'Online' : 'Offline'}`;
+  }
+  const clock = $('working-time');
+  if (clock) clock.textContent = formatDuration(workingSecondsNow());
   if (!me || me.role !== 'caller' || idleOpen) return;
-  if (!inWorkingHours()) {
-    idleBanner.classList.add('hidden');
-    return;
-  }
   const timeout = (Number(settings.idle_timeout_min) || 15) * 60 * 1000;
-  if (Date.now() - lastActivity >= timeout) showIdleWarning();
+  if (Date.now() - lastActivity >= timeout) {
+    if (presence.online) heartbeat(false);
+    if (inWorkingHours()) showIdleWarning();
+  }
 }
 function startTrackers() {
   stopTrackers();
@@ -1231,20 +1391,599 @@ function startTrackers() {
   ['mousemove','keydown','click','touchstart','scroll'].forEach((ev) => window.addEventListener(ev, onUserActivity, { passive: true }));
   idleTimer = setInterval(checkIdle, 10000);
   syncTimer = setInterval(() => { if (me && Date.now() - lastActivity < 60000) db.rpc('touch_attendance'); }, 60000);
+  presenceTimer = setInterval(() => {
+    if (!me || me.role !== 'caller') return;
+    const timeout = (Number(settings.idle_timeout_min) || 15) * 60 * 1000;
+    const active = !onBreak && !idleOpen && Date.now() - lastActivity < timeout;
+    heartbeat(active);
+  }, 30000);
+  workClockTimer = setInterval(() => {
+    const clock = $('working-time');
+    if (clock) clock.textContent = formatDuration(workingSecondsNow());
+  }, 1000);
 }
-function onUserActivity() { if (!idleOpen) lastActivity = Date.now(); }
+function onUserActivity() {
+  if (!idleOpen && !onBreak) lastActivity = Date.now();
+}
 function stopTrackers() {
   ['mousemove','keydown','click','touchstart','scroll'].forEach((ev) => window.removeEventListener(ev, onUserActivity));
-  clearInterval(idleTimer); clearInterval(syncTimer);
-  idleTimer = syncTimer = null;
+  clearInterval(idleTimer); clearInterval(syncTimer); clearInterval(presenceTimer); clearInterval(workClockTimer);
+  idleTimer = syncTimer = presenceTimer = workClockTimer = null;
   idleOpen = false;
   idleBanner.classList.add('hidden');
 }
 
+function qupStartMonth() {
+  return Number(settings.qup_q1_start_month) === 4 ? 4 : 1;
+}
+function qupPeriodNow() {
+  const today = todayStr();
+  const yearNow = Number(today.slice(0, 4));
+  const monthNow = Number(today.slice(5, 7));
+  const start = qupStartMonth();
+  let shifted = monthNow - start;
+  let year = yearNow;
+  if (shifted < 0) { year -= 1; shifted += 12; }
+  return { year, quarter: Math.floor(shifted / 3) + 1 };
+}
+function qupMonthStarts(year, quarter) {
+  const start = qupStartMonth() + ((quarter - 1) * 3);
+  return [0, 1, 2].map((i) => {
+    const abs = start + i;
+    const y = year + Math.floor((abs - 1) / 12);
+    const m = ((abs - 1) % 12) + 1;
+    return `${y}-${String(m).padStart(2, '0')}-01`;
+  });
+}
+function qupMonthLabel(iso) {
+  const [y, m] = String(iso || '').split('-');
+  return `${MONTH_NAMES[(Number(m) || 1) - 1]} ${y}`;
+}
+function qupQuarterLabel(year, quarter) {
+  const months = qupMonthStarts(year, quarter);
+  return `Q${quarter} ${year} · ${qupMonthLabel(months[0]).slice(0, 3)}–${qupMonthLabel(months[2]).slice(0, 3)}`;
+}
+function qupPct(achieved, target) {
+  if (!(Number(target) > 0)) return 0;
+  return Math.round((Number(achieved) / Number(target)) * 1000) / 10;
+}
+function qupBar(achieved, target) {
+  const pct = Math.max(0, Math.min(100, qupPct(achieved, target)));
+  return `<div class="mt-3 h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-brand" style="width:${pct}%"></div></div>`;
+}
+function joinedMonthStart(user = me) {
+  const raw = user?.joined_at;
+  if (!raw) return todayStr().slice(0, 8) + '01';
+  return istParts(new Date(raw)).date.slice(0, 8) + '01';
+}
+function qupQuarterAllowed(year, quarter, user = me) {
+  if (me?.role === 'admin') return true;
+  const months = qupMonthStarts(year, quarter);
+  return months[2] >= joinedMonthStart(user);
+}
+function qupYearOptions() {
+  const now = qupPeriodNow();
+  const startYear = me.role === 'admin' ? now.year - 2 : Number(joinedMonthStart().slice(0, 4));
+  const years = [];
+  for (let y = startYear; y <= now.year + 1; y++) years.push(y);
+  return years;
+}
+function ensureQupPeriod() {
+  if (!qupYear || !qupQuarter) {
+    const now = qupPeriodNow();
+    qupYear = now.year;
+    qupQuarter = now.quarter;
+  }
+}
+function qupCallers() {
+  return users.filter((u) => u.role === 'caller');
+}
+function applyQupDraft(data) {
+  qupData = data;
+  const months = data?.months || [];
+  qupDraftMonths = [0, 1, 2].map((i) => Number(months[i]?.target || 0));
+  qupDraftOverride = !!data?.quarterly_override;
+  qupDraftQuarter = Number(data?.quarterly_target || 0);
+  qupDraftSlabs = (data?.slabs || DEFAULT_QUP_SLABS).map((s) => ({
+    threshold_percent: Number(s.threshold_percent),
+    incentive_percent: Number(s.incentive_percent),
+    label: s.label || `${s.threshold_percent}%`
+  }));
+}
+async function fetchQup(userId) {
+  ensureQupPeriod();
+  const res = await db.rpc('get_qup', { p_user: userId, p_year: qupYear, p_quarter: qupQuarter });
+  if (res.error) {
+    if (/get_qup|schema cache|does not exist|qup_/i.test(res.error.message)) {
+      throw new Error('Run migration.sql to enable Quarterly Target & Incentive (QUP).');
+    }
+    throw res.error;
+  }
+  return res.data;
+}
+function qupSlabState(slab, data) {
+  const threshold = Number(slab.threshold_percent);
+  const active = data?.active_threshold == null ? null : Number(data.active_threshold);
+  const achieved = Number(data?.achievement_percent || 0);
+  const target = Number(data?.quarterly_target || 0);
+  if (target > 0 && active != null && threshold < active && achieved >= threshold) return 'superseded';
+  if (target > 0 && active != null && threshold === active) return 'active';
+  return 'locked';
+}
+function renderQupSummary(data) {
+  const monthlyTarget = Number(data.monthly_target || 0);
+  const monthlyAchieved = Number(data.monthly_achieved || 0);
+  const monthlyGap = Number(data.monthly_gap || 0);
+  const quarterlyTarget = Number(data.quarterly_target || 0);
+  const quarterlyAchieved = Number(data.quarterly_achieved || 0);
+  const quarterlyGap = Number(data.quarterly_gap || 0);
+  const achievement = Number(data.achievement_percent || 0);
+  const incentive = Number(data.estimated_incentive || 0);
+  return `
+    <div class="grid md:grid-cols-2 gap-3 mb-4">
+      <div class="panel p-4">
+        <div class="page-kicker">MONTHLY</div>
+        <h3 class="font-extrabold text-2xl mt-1">${esc(qupMonthLabel(data.current_month))}</h3>
+        <div class="mt-3 grid grid-cols-3 gap-2 text-sm">
+          <div><div class="text-xs text-slate-500">Target</div><div class="font-semibold">${inr(monthlyTarget)}</div></div>
+          <div><div class="text-xs text-slate-500">Achieved</div><div class="font-semibold">${inr(monthlyAchieved)}</div></div>
+          <div><div class="text-xs text-slate-500">Gap</div><div class="font-semibold">${inr(monthlyGap)}</div></div>
+        </div>
+        ${qupBar(monthlyAchieved, monthlyTarget)}
+        <div class="mt-2 text-xs text-slate-500">${monthlyTarget > 0 ? qupPct(monthlyAchieved, monthlyTarget) + '% of monthly target' : 'Monthly target is not set'}</div>
+      </div>
+      <div class="panel p-4">
+        <div class="page-kicker">QUARTERLY</div>
+        <h3 class="font-extrabold text-2xl mt-1">${esc(qupQuarterLabel(data.year, data.quarter))}</h3>
+        <div class="mt-3 grid grid-cols-2 gap-2 text-sm">
+          <div><div class="text-xs text-slate-500">Target</div><div class="font-semibold">${inr(quarterlyTarget)}</div></div>
+          <div><div class="text-xs text-slate-500">Achieved</div><div class="font-semibold">${inr(quarterlyAchieved)}</div></div>
+          <div><div class="text-xs text-slate-500">Gap</div><div class="font-semibold">${inr(quarterlyGap)}</div></div>
+          <div><div class="text-xs text-slate-500">Achievement</div><div class="font-semibold">${quarterlyTarget > 0 ? achievement + '%' : '—'}</div></div>
+        </div>
+        ${qupBar(quarterlyAchieved, quarterlyTarget)}
+        <div class="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-sm">Estimated incentive <b>${inr(incentive)}</b>${data.active_threshold ? ` · ${esc(String(data.active_threshold))}% slab` : ' · No slab unlocked yet'}</div>
+      </div>
+    </div>`;
+}
+function renderQupSlabs(data, editable) {
+  const slabs = editable ? qupDraftSlabs : (data?.slabs || []);
+  const achievedAmt = Number(data?.quarterly_achieved || 0);
+  return `
+    <div class="panel p-4">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h3 class="font-semibold">Incentive slabs</h3>
+        ${editable ? '<button onclick="addQupSlab()" class="btn-ghost text-sm">Add slab</button>' : ''}
+      </div>
+      <div class="grid gap-3">
+        ${slabs.map((slab, idx) => {
+          const state = qupSlabState(slab, data);
+          const payout = Math.round(achievedAmt * (Number(slab.incentive_percent) / 100));
+          const needed = Number((data?.slabs || []).find((s) => Number(s.threshold_percent) === Number(slab.threshold_percent))?.amount_needed || 0);
+          const unlock = Number((data?.slabs || []).find((s) => Number(s.threshold_percent) === Number(slab.threshold_percent))?.unlock_amount || 0);
+          const card = state === 'active'
+            ? 'border-2 border-emerald-500 bg-emerald-50/70'
+            : state === 'superseded'
+              ? 'border border-slate-200 bg-slate-50 opacity-60'
+              : 'border border-slate-200 bg-white';
+          return `<div class="rounded-2xl p-3 ${card}">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="font-semibold">${esc(slab.label || slab.threshold_percent + '%')} · ${esc(String(slab.threshold_percent))}% target</div>
+                <div class="text-sm text-slate-600 mt-1">Incentive ${esc(String(slab.incentive_percent))}% · payout ${inr(payout)}</div>
+              </div>
+              ${state === 'active' ? '<span class="inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white px-2 py-0.5 text-xs font-semibold"><i data-lucide="check" class="w-3 h-3"></i>Achieved</span>' : ''}
+              ${state === 'superseded' ? '<span class="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-xs font-semibold"><i data-lucide="check" class="w-3 h-3"></i>Completed</span>' : ''}
+              ${state === 'locked' ? '<span class="rounded-full bg-[#eef2f7] text-slate-600 px-2 py-0.5 text-xs font-semibold">Locked</span>' : ''}
+            </div>
+            ${state === 'locked' ? `<div class="mt-2 text-sm text-slate-600">${Number(data?.quarterly_target) > 0 ? `Need ${inr(needed)} more to reach ${inr(unlock)}` : 'Set a quarterly target to unlock this slab'}</div>` : ''}
+            ${editable ? `<div class="mt-3 grid grid-cols-3 gap-2">
+              <label class="text-xs">Threshold %<input type="number" min="1" step="0.1" value="${esc(slab.threshold_percent)}" class="field mt-1" oninput="updateQupSlab(${idx}, 'threshold_percent', this.value)"></label>
+              <label class="text-xs">Incentive %<input type="number" min="0" step="0.1" value="${esc(slab.incentive_percent)}" class="field mt-1" oninput="updateQupSlab(${idx}, 'incentive_percent', this.value)"></label>
+              <label class="text-xs">Label<input value="${esc(slab.label)}" class="field mt-1" oninput="updateQupSlab(${idx}, 'label', this.value)"></label>
+            </div>
+            <button onclick="removeQupSlab(${idx})" class="mt-2 text-xs font-semibold text-rose-600">Remove slab</button>` : ''}
+          </div>`;
+        }).join('') || '<p class="text-sm text-slate-500">No slabs configured.</p>'}
+      </div>
+    </div>`;
+}
+function renderQup(main) {
+  ensureQupPeriod();
+  if (me.role === 'admin' && !qupUser) {
+    const first = qupCallers()[0];
+    qupUser = first ? first.id : '';
+  }
+  const userId = me.role === 'admin' ? qupUser : me.id;
+  main.innerHTML = `<div class="mb-4"><div class="page-kicker">QUARTERLY PERFORMANCE</div><h2 class="page-title">${me.role === 'admin' ? 'QUP targets' : 'My QUP'}</h2></div><div class="panel p-4 text-sm text-slate-500">Loading QUP…</div>`;
+  if (!userId) {
+    main.innerHTML = `<div class="mb-4"><div class="page-kicker">QUARTERLY PERFORMANCE</div><h2 class="page-title">QUP targets</h2></div><div class="panel p-4 text-sm text-slate-500">Add a telecaller before setting quarterly targets.</div>`;
+    return;
+  }
+  qupLoading = true;
+  fetchQup(userId).then((data) => {
+    qupLoading = false;
+    applyQupDraft(data);
+    paintQup(main);
+  }).catch((err) => {
+    qupLoading = false;
+    main.innerHTML = `<div class="mb-4"><div class="page-kicker">QUARTERLY PERFORMANCE</div><h2 class="page-title">${me.role === 'admin' ? 'QUP targets' : 'My QUP'}</h2></div><div class="panel p-4 text-sm text-rose-700">${esc(err.message || 'Could not load QUP')}</div>`;
+  });
+}
+function paintQup(main) {
+  if (!main) main = $('main');
+  if (!main || !qupData) return;
+  const years = qupYearOptions();
+  const quarters = [1,2,3,4].filter((q) => qupQuarterAllowed(qupYear, q));
+  if (me.role !== 'admin' && !qupQuarterAllowed(qupYear, qupQuarter)) {
+    const now = qupPeriodNow();
+    qupYear = now.year;
+    qupQuarter = now.quarter;
+  }
+  const filters = `
+    <div class="panel p-4 mb-4 grid sm:grid-cols-3 gap-3">
+      ${me.role === 'admin' ? `<label class="text-sm">Telecaller<select id="qup-user" class="field mt-1" onchange="changeQupUser(this.value)">${qupCallers().map((u) => `<option value="${esc(u.id)}" ${u.id === qupUser ? 'selected' : ''}>${esc(displayName(u))}</option>`).join('')}</select></label>` : ''}
+      <label class="text-sm">Year<select id="qup-year" class="field mt-1" onchange="changeQupYear(this.value)">${years.map((y) => `<option value="${y}" ${y === qupYear ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
+      <label class="text-sm">Quarter<select id="qup-quarter" class="field mt-1" onchange="changeQupQuarter(this.value)">${quarters.map((q) => `<option value="${q}" ${q === qupQuarter ? 'selected' : ''}>${esc(qupQuarterLabel(qupYear, q))}</option>`).join('')}</select></label>
+    </div>`;
+  if (me.role !== 'admin') {
+    main.innerHTML = `
+      <div class="mb-4"><div class="page-kicker">QUARTERLY PERFORMANCE</div><h2 class="page-title">My Performance</h2></div>
+      ${filters}
+      ${renderQupSummary(qupData)}
+      ${renderQupSlabs(qupData, false)}`;
+    icons();
+    return;
+  }
+  const months = qupData.months || [];
+  const monthSum = qupDraftMonths.reduce((s, n) => s + Number(n || 0), 0);
+  main.innerHTML = `
+    <div class="mb-4"><div class="page-kicker">QUARTERLY PERFORMANCE</div><h2 class="page-title">QUP targets & slabs</h2></div>
+    ${filters}
+    <div class="panel p-4 mb-4">
+      <h3 class="font-semibold mb-3">Quarter calendar</h3>
+      <label class="text-sm">Q1 starts in
+        <select id="qup-cal" class="field mt-1" onchange="saveQupCalendar(this.value)">
+          <option value="1" ${qupStartMonth() === 1 ? 'selected' : ''}>January (calendar year)</option>
+          <option value="4" ${qupStartMonth() === 4 ? 'selected' : ''}>April (India FY)</option>
+        </select>
+      </label>
+      <p class="mt-2 text-xs text-slate-500">Slabs are saved per quarter, so editing a future quarter does not rewrite earlier slabs.</p>
+    </div>
+    <div class="panel p-4 mb-4">
+      <h3 class="font-semibold mb-3">Monthly & quarterly targets</h3>
+      <div class="grid sm:grid-cols-3 gap-3">
+        ${months.map((row, idx) => `<label class="text-sm">${esc(qupMonthLabel(row.period_month))} target ₹<input id="qup-m-${idx}" type="number" min="0" value="${esc(qupDraftMonths[idx])}" class="field mt-1" oninput="updateQupMonth(${idx}, this.value)"></label>`).join('')}
+      </div>
+      <div class="mt-3 grid sm:grid-cols-2 gap-3">
+        <label class="text-sm">Quarterly target ₹<input id="qup-q-target" type="number" min="0" value="${esc(qupDraftOverride ? qupDraftQuarter : monthSum)}" class="field mt-1" ${qupDraftOverride ? '' : 'readonly'} oninput="qupDraftQuarter = Number(this.value) || 0"></label>
+        <label class="flex items-center gap-2 text-sm mt-6"><input id="qup-override" type="checkbox" ${qupDraftOverride ? 'checked' : ''} onchange="toggleQupOverride(this.checked)"> Override auto-sum of monthly targets</label>
+      </div>
+      <div class="mt-2 text-xs text-slate-500">Auto-sum ${inr(monthSum)}. Achieved this quarter ${inr(qupData.quarterly_achieved)}.</div>
+      <button onclick="saveQupAdmin()" class="btn-primary mt-4">Save targets and slabs</button>
+    </div>
+    ${renderQupSummary(qupData)}
+    ${renderQupSlabs(qupData, true)}`;
+  icons();
+}
+function changeQupUser(id) { qupUser = id; renderQup($('main')); }
+function changeQupYear(year) { qupYear = Number(year); renderQup($('main')); }
+function changeQupQuarter(quarter) { qupQuarter = Number(quarter); renderQup($('main')); }
+function updateQupMonth(idx, value) {
+  qupDraftMonths[idx] = Math.max(0, Number(value) || 0);
+  if (!qupDraftOverride) {
+    qupDraftQuarter = qupDraftMonths.reduce((s, n) => s + Number(n || 0), 0);
+    const field = $('qup-q-target');
+    if (field) field.value = qupDraftQuarter;
+  }
+}
+function toggleQupOverride(on) {
+  qupDraftOverride = !!on;
+  if (!qupDraftOverride) qupDraftQuarter = qupDraftMonths.reduce((s, n) => s + Number(n || 0), 0);
+  paintQup($('main'));
+}
+function updateQupSlab(idx, key, value) {
+  if (!qupDraftSlabs[idx]) return;
+  qupDraftSlabs[idx][key] = key === 'label' ? value : Number(value);
+  const preview = { ...qupData, slabs: qupDraftSlabs, active_threshold: previewActiveThreshold() };
+  const wrap = $('main');
+  if (!wrap) return;
+  const cards = wrap.querySelectorAll('.rounded-2xl');
+  if (cards[idx]) {
+    const slab = qupDraftSlabs[idx];
+    const payout = Math.round(Number(qupData.quarterly_achieved || 0) * (Number(slab.incentive_percent) / 100));
+    const line = cards[idx].querySelector('.text-sm.text-slate-600');
+    if (line) line.textContent = `Incentive ${slab.incentive_percent}% · payout ${inr(payout)}`;
+  }
+}
+function previewActiveThreshold() {
+  const target = Number(qupData?.quarterly_target || 0);
+  const achieved = Number(qupData?.achievement_percent || 0);
+  if (!(target > 0)) return null;
+  return qupDraftSlabs
+    .map((s) => Number(s.threshold_percent))
+    .filter((t) => achieved >= t)
+    .sort((a, b) => a - b)
+    .pop() ?? null;
+}
+function addQupSlab() {
+  const last = qupDraftSlabs[qupDraftSlabs.length - 1];
+  const next = last ? Number(last.threshold_percent) + 20 : 100;
+  qupDraftSlabs.push({ threshold_percent: next, incentive_percent: 0, label: next + '%' });
+  paintQup($('main'));
+}
+function removeQupSlab(idx) {
+  if (qupDraftSlabs.length < 2) return toast('Keep at least one slab', 'error');
+  qupDraftSlabs.splice(idx, 1);
+  paintQup($('main'));
+}
+async function saveQupCalendar(value) {
+  try {
+    ok(await db.rpc('save_qup_calendar', { p_q1_start_month: Number(value) }));
+    settings.qup_q1_start_month = Number(value);
+    const now = qupPeriodNow();
+    qupYear = now.year;
+    qupQuarter = now.quarter;
+    toast('Quarter calendar saved', 'success');
+    renderQup($('main'));
+  } catch (e) {}
+}
+async function saveQupAdmin() {
+  if (!qupUser) return toast('Choose a telecaller', 'error');
+  try {
+    ok(await db.rpc('save_qup_slabs', { p_year: qupYear, p_quarter: qupQuarter, p_slabs: qupDraftSlabs }));
+    const data = ok(await db.rpc('save_qup_targets', {
+      p_user: qupUser,
+      p_year: qupYear,
+      p_quarter: qupQuarter,
+      p_month_targets: qupDraftMonths,
+      p_quarterly_target: qupDraftOverride ? qupDraftQuarter : qupDraftMonths.reduce((s, n) => s + Number(n || 0), 0),
+      p_override: qupDraftOverride
+    }));
+    applyQupDraft(data);
+    toast('QUP targets and slabs saved', 'success');
+    paintQup($('main'));
+  } catch (e) {}
+}
+
+async function heartbeat(active = true) {
+  if (!me || me.role !== 'caller') return;
+  const res = await db.rpc('heartbeat_presence', { p_active: !!active });
+  if (res.error) return;
+  presence = res.data || presence;
+  presenceTick = Date.now();
+}
+async function refreshQueue() {
+  const res = await db.rpc('get_caller_queue');
+  queueRows = res.error ? [] : (res.data || []);
+  if (queueIndex >= queueRows.length) queueIndex = 0;
+}
+function todayCalls() {
+  const today = todayStr();
+  return callRows.filter((c) => c.caller === me.id && istParts(new Date(c.at)).date === today);
+}
+function renderCallerDashboard(main) {
+  const today = todayStr();
+  const calls = todayCalls();
+  const connected = calls.filter((c) => !['No Answer', 'Busy'].includes(c.status)).length;
+  const converted = leads.filter((l) => l.status === 'Closed - Sold' && l.sold_at && istParts(new Date(l.sold_at)).date === today).length
+    || calls.filter((c) => c.status === 'Closed - Sold').length;
+  const followups = leads.filter((l) => l.assigned_to === me.id && !closed(l) && l.follow_up === today);
+  main.innerHTML = `
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+      <div class="panel p-4">
+        <div class="flex items-center gap-2 text-brand"><i data-lucide="phone" class="w-5 h-5"></i><span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Calls</span></div>
+        <div class="mt-3 text-3xl font-extrabold">${calls.length}</div>
+      </div>
+      <div class="panel p-4">
+        <div class="flex items-center gap-2 text-emerald-600"><i data-lucide="check-circle" class="w-5 h-5"></i><span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Connected</span></div>
+        <div class="mt-3 text-3xl font-extrabold">${connected}</div>
+      </div>
+      <div class="panel p-4">
+        <div class="flex items-center gap-2 text-brand"><i data-lucide="trophy" class="w-5 h-5"></i><span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Converted</span></div>
+        <div class="mt-3 text-3xl font-extrabold">${converted}</div>
+      </div>
+      <div class="panel p-4">
+        <div class="flex items-center gap-2 text-slate-600"><i data-lucide="clock" class="w-5 h-5"></i><span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Working Time</span></div>
+        <div id="working-time" class="mt-3 text-3xl font-extrabold">${formatDuration(workingSecondsNow())}</div>
+      </div>
+    </div>
+    <div class="grid gap-3 lg:grid-cols-3">
+      <div class="panel p-4">
+        <div class="page-kicker">TODAY</div>
+        <h3 class="text-lg font-extrabold mt-1">Today's Follow-ups</h3>
+        <div class="mt-2 text-3xl font-extrabold">${followups.length}</div>
+        <div class="mt-3 space-y-2 max-h-48 overflow-y-auto">
+          ${followups.slice(0, 6).map((l) => `<div class="text-sm"><b>${esc(l.name || 'Lead')}</b> · ${esc(l.phone)} · ${esc(l.product || '—')}</div>`).join('') || '<p class="text-sm text-slate-500">No follow-ups due today.</p>'}
+        </div>
+      </div>
+      <div class="panel p-4">
+        <div class="page-kicker">REFERENCE</div>
+        <h3 class="text-lg font-extrabold mt-1">Add Lead</h3>
+        <p class="mt-2 text-sm text-slate-500">Reference leads stay locked to you. Other telecallers cannot see them.</p>
+        <button onclick="openAddLead()" class="btn-primary mt-4 w-full"><i data-lucide="plus" class="w-4 h-4"></i> Add Lead</button>
+      </div>
+      <div class="panel p-4">
+        <div class="page-kicker">QUEUE</div>
+        <h3 class="text-lg font-extrabold mt-1">Start Work</h3>
+        <p class="mt-2 text-sm text-slate-500">${queueRows.length} lead${queueRows.length === 1 ? '' : 's'} in today's queue. Order: follow-ups, yesterday's unanswered, then fresh leads.</p>
+        <div class="mt-4 flex flex-col gap-2">
+          <button onclick="startWork()" class="btn-primary w-full"><i data-lucide="play" class="w-4 h-4"></i> Start Work</button>
+          <button onclick="toggleBreak()" class="btn-ghost w-full">${onBreak ? 'Resume from break' : 'Go on break'}</button>
+        </div>
+      </div>
+    </div>`;
+  icons();
+}
+async function toggleBreak() {
+  onBreak = !onBreak;
+  await heartbeat(!onBreak);
+  toast(onBreak ? 'Break started. Working time paused.' : 'Back online.', onBreak ? 'warn' : 'success');
+  renderShell();
+}
+async function startWork() {
+  await refreshQueue();
+  if (!queueRows.length) return toast('No leads in your queue right now', 'info');
+  queueIndex = 0;
+  queueOpen = true;
+  openQueueCard();
+}
+function currentQueueLead() {
+  return queueRows[queueIndex] || null;
+}
+function openQueueCard() {
+  const l = currentQueueLead();
+  if (!l) {
+    queueOpen = false;
+    closeModal();
+    toast('Queue complete for now', 'success');
+    load();
+    return;
+  }
+  const templates = templateList();
+  openModal(`
+    <div class="p-5">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <div class="page-kicker">ACTIVE LEAD · ${queueIndex + 1} / ${queueRows.length}</div>
+          <h2 class="text-2xl font-extrabold mt-1">${esc(l.name || 'Lead')}</h2>
+        </div>
+        <span class="rounded-full bg-blue-50 text-brand px-2.5 py-1 text-xs font-semibold">${esc(l.lead_type || 'Fresh')}</span>
+      </div>
+      <div class="rounded-2xl bg-slate-50 p-4 text-sm space-y-1">
+        <div><b>Phone:</b> ${esc(l.phone)}</div>
+        <div><b>Product:</b> ${esc(l.product || '—')}</div>
+        <div><b>Lead Type:</b> ${esc(l.lead_type || 'Fresh')}</div>
+      </div>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <a href="tel:${esc(l.phone)}" onclick="markActive(true)" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-white px-4 py-2.5 text-sm font-semibold"><i data-lucide="phone" class="w-4 h-4"></i> Click-to-Call</a>
+        ${templates.map((t) => `<button onclick="openTemplate(${l.id}, '${esc(String(t.id))}')" class="rounded-xl bg-[#128C7E] text-white px-3 py-2 text-xs font-semibold">${esc(t.title || t.label)}</button>`).join('')}
+      </div>
+      <div class="mt-4 grid gap-2">
+        <label class="text-sm">Call Status
+          <select id="q-status" class="field mt-1" onchange="syncQueueForm()">
+            <option value="">Choose status</option>
+            ${CALL_OUTCOMES.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}
+          </select>
+        </label>
+        <label class="text-sm">Follow-up Date
+          <input id="q-follow" type="date" class="field mt-1" oninput="syncQueueForm()">
+        </label>
+        <label class="text-sm">Customer note
+          <textarea id="q-note" rows="3" class="field mt-1" placeholder="What did the customer say?" oninput="syncQueueForm()"></textarea>
+        </label>
+        <input id="q-premium" type="number" min="0" placeholder="Premium ₹ if converted" class="field">
+        <button id="q-save" onclick="saveQueueFeedback()" class="btn-primary" disabled>Save & Next</button>
+        <p class="text-xs text-slate-500">Feedback is required before you can move to the next lead.</p>
+      </div>
+    </div>`);
+  const overlay = modalRoot.querySelector('button.absolute');
+  if (overlay) overlay.onclick = () => toast('Enter feedback before leaving this lead', 'warn');
+}
+function queueFormValid() {
+  const status = $('q-status')?.value;
+  const follow = $('q-follow')?.value;
+  const note = $('q-note')?.value.trim();
+  if (!status || !note) return false;
+  if ((status === 'Follow Up' || status === 'Interested') && !follow) return false;
+  return true;
+}
+function syncQueueForm() {
+  const btn = $('q-save');
+  if (btn) btn.disabled = !queueFormValid();
+}
+async function saveQueueFeedback() {
+  const l = currentQueueLead();
+  if (!l || !queueFormValid()) return toast('Complete call status, follow-up date if needed, and a customer note', 'error');
+  const status = $('q-status').value;
+  const follow = $('q-follow').value || null;
+  const remarks = $('q-note').value.trim();
+  const premium = Number($('q-premium').value) || 0;
+  try {
+    ok(await db.rpc('log_call', { p_lead: l.id, p_status: status, p_follow: follow, p_premium: premium, p_remarks: remarks }));
+    await db.rpc('bump_attendance_calls');
+    markActive(true);
+    await heartbeat(true);
+    queueRows.splice(queueIndex, 1);
+    openQueueCard();
+  } catch (e) {}
+}
+function renderCallHistory(main) {
+  const needle = historyQuery.trim().toLowerCase();
+  const rows = callRows.filter((c) => c.caller === me.id).filter((c) => {
+    if (!needle) return true;
+    const lead = leads.find((l) => l.id === c.lead_id);
+    return [lead?.name, lead?.phone, c.status, c.remarks].join(' ').toLowerCase().includes(needle);
+  });
+  main.innerHTML = `
+    <div class="mb-4"><div class="page-kicker">HISTORY</div><h2 class="page-title">My Call History</h2></div>
+    <input id="history-search" value="${esc(historyQuery)}" class="field mb-3" placeholder="Search name, phone, status, or note">
+    <div class="panel table-wrap">
+      <table class="data-table"><thead><tr><th>When</th><th>Lead</th><th>Phone</th><th>Status</th><th>Note</th></tr></thead>
+      <tbody>${rows.map((c) => {
+        const lead = leads.find((l) => l.id === c.lead_id) || {};
+        return `<tr><td>${esc(new Date(c.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</td><td>${esc(lead.name || '—')}</td><td>${esc(lead.phone || '—')}</td><td>${esc(c.status)}</td><td>${esc(c.remarks || '—')}</td></tr>`;
+      }).join('') || '<tr><td colspan="5" class="text-slate-500">No calls logged yet.</td></tr>'}</tbody></table>
+    </div>`;
+  $('history-search').oninput = () => { historyQuery = $('history-search').value; renderCallHistory(main); $('history-search').focus(); };
+}
+function renderProfile(main) {
+  main.innerHTML = `
+    <div class="mb-4"><div class="page-kicker">ACCOUNT</div><h2 class="page-title">My Profile</h2></div>
+    <div class="grid gap-4 lg:grid-cols-2">
+      <div class="panel p-4">
+        <div class="flex items-center gap-3 mb-4">${avatarHtml(me, 'h-16 w-16')}<div><div class="font-extrabold">${esc(displayName(me))}</div><div class="text-sm text-slate-500">Username is read-only</div></div></div>
+        <label class="text-sm">Username<input value="${esc(me.username)}" class="field mt-1 bg-slate-50" readonly></label>
+        <label class="text-sm mt-3 block">Profile photo<input id="photo-file" type="file" accept="image/png,image/jpeg,image/webp" class="field mt-1"></label>
+        <button onclick="saveProfilePhoto()" class="btn-primary mt-3">Save photo</button>
+      </div>
+      <div class="panel p-4">
+        <h3 class="font-semibold mb-3">Change password</h3>
+        <div class="grid gap-3">
+          <input id="pw-current" type="password" placeholder="Current password" class="field">
+          <input id="pw-next" type="password" placeholder="New password" class="field">
+          <input id="pw-confirm" type="password" placeholder="Confirm new password" class="field">
+          <button onclick="changeOwnPassword()" class="btn-primary">Update password</button>
+        </div>
+      </div>
+    </div>
+    <button onclick="logout()" class="btn-ghost mt-4 lg:hidden">Logout</button>`;
+}
+async function saveProfilePhoto() {
+  const file = $('photo-file')?.files?.[0];
+  if (!file) return toast('Choose a photo first', 'error');
+  if (file.size > 1048576) return toast('Photo must be 1 MB or smaller', 'error');
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+  const path = `${me.id}/avatar.${ext === 'png' || ext === 'webp' ? ext : 'jpg'}`;
+  const up = await db.storage.from('avatars').upload(path, file, { upsert: true, contentType: file.type });
+  if (up.error) return toast(up.error.message, 'error');
+  const { data } = db.storage.from('avatars').getPublicUrl(path);
+  const url = data.publicUrl + '?t=' + Date.now();
+  const res = await db.rpc('update_own_profile', { p_photo_url: url });
+  if (res.error) return toast(res.error.message, 'error');
+  me = { ...me, photo_url: url };
+  toast('Profile photo updated', 'success');
+  renderShell();
+}
+async function changeOwnPassword() {
+  const current = $('pw-current').value;
+  const next = $('pw-next').value;
+  const confirm = $('pw-confirm').value;
+  if (!current || next.length < 6) return toast('Enter your current password and a new password of at least 6 characters', 'error');
+  if (next !== confirm) return toast('New password and confirmation do not match', 'error');
+  const check = await db.auth.signInWithPassword({ email: me.username + '@crm.local', password: current });
+  if (check.error) return toast('Current password is incorrect', 'error');
+  const upd = await db.auth.updateUser({ password: next });
+  if (upd.error) return toast(upd.error.message, 'error');
+  toast('Password updated', 'success');
+}
+
 async function logout() {
+  try { await heartbeat(false); } catch (e) {}
   try { await db.rpc('mark_logout_attendance'); } catch (e) {}
   stopTrackers();
   loginMarked = false;
+  queueOpen = false;
   await db.auth.signOut();
   leads = []; users = []; callRows = []; attendance = []; selected.clear();
   loginView();
@@ -1256,7 +1995,10 @@ Object.assign(window, {
   reassignOne, bulkReassign, openAddLead, saveNewLead, openEditLead, saveEditLead, confirmDeleteLead,
   previewImport, runImport, exportCsv, openUserForm, saveUser, genPassword, openResetPassword,
   resetPassword, openDeleteUser, deleteUser, approveAttendance, saveAttendanceOverride, markAbsent,
-  exportAttendance, saveSettings, resumeWorking
+  exportAttendance, saveSettings, saveWaTemplate, resumeWorking,
+  changeQupUser, changeQupYear, changeQupQuarter, updateQupMonth, toggleQupOverride,
+  updateQupSlab, addQupSlab, removeQupSlab, saveQupCalendar, saveQupAdmin,
+  startWork, toggleBreak, syncQueueForm, saveQueueFeedback, saveProfilePhoto, changeOwnPassword
 });
 
 start();
