@@ -5,7 +5,7 @@ Premium telecalling workspace with admin user management, working hours, inactiv
 ## 1. Database
 1. New project on supabase.com.
 2. SQL Editor: paste `setup.sql`, Run.
-3. Back up the database first. SQL Editor: paste `migration.sql`, Run. Safe to re-run on an existing database. Phase 1 adds columns and tables only.
+3. Back up the database first. SQL Editor: paste `migration.sql`, Run. Safe to re-run on an existing database. Phase 1 adds columns and tables only. Then run `health_rates.sql` if the Health estimator tables are not already in `migration.sql`.
 4. Authentication: turn OFF "Allow new users to sign up".
 5. Authentication > Users > Add user. Email: `admin@crm.local`, password: `Temp@1234`, tick Auto Confirm.
 6. SQL Editor: `update profiles set role='admin', active=true, full_name='Admin' where username='admin';`
@@ -46,8 +46,25 @@ Until this function is deployed, create callers in Authentication > Users as bef
 In `index.html`, set `URL_` (Project URL) and `KEY` (anon / publishable key). Never paste the `service_role` key.
 
 ## 4. Deploy the web app
-1. GitHub: upload `index.html`.
-2. Netlify or Cloudflare Pages: import the repository. No build command. Upload `index.html` together with the `assets/login` character images.
+1. GitHub: upload `index.html`, the `js/` folder, `assets/`, `scripts/`, and the small tracked files under `data/health-rates/`.
+2. Netlify, Cloudflare Pages, or Vercel: import the repository. No build command. The site needs `index.html`, the whole `js/` folder, and `assets/`.
+
+## 4a. Health Insurance Quick Premium Estimator
+Health-only quotes for the 17 insurers in Batches 1–6. Term and Life are not included.
+
+1. Keep the large CSV/JSON dumps in `data/health-rates/final-bundle/`. They are excluded from Git and deployments.
+2. Run `health_rates.sql`, then `health_rates_v2.sql`.
+3. Put `SUPABASE_SERVICE_ROLE_KEY` in `.env` and run `node scripts/import-health-batch.mjs`. Add `--dry-run` to validate first. Re-running updates the same rows.
+4. Open **Premium** in the CRM. Cards show the yearly premium, GST basis, cover, age band, the plan's own Kerala zone, and key features. Managers can open **Policy info** for the UIN, source, and calculation.
+5. Locally, `node _serve.js` serves rates straight from the bundle until Supabase is loaded.
+
+6. Run `health_settings.sql` (included in `migration.sql`). Admin > Settings > **Health Insurer & Plan Management** then controls which insurers and plans telecallers see, and the agency details printed on shared quote images. Until that SQL is run, these settings stay on the admin's device.
+
+The WhatsApp button on each card creates a PNG quote and a text summary of the plan. Phones open the share sheet with both. Desktops and unsupported browsers download the image, copy the summary, and show a preview with buttons to copy, download again, or open WhatsApp Web.
+
+Plan mapping lives in `js/health-catalog.js`, key features and their sources in `js/health-plan-features.js`, and logos in `assets/logos/`. Run `node scripts/verify-health-rates.js` to check the importer and estimator.
+
+Do not attach the multi-MB dumps in chat or the browser. Never put the secret key in `index.html`.
 
 ## 5. How to test
 1. Sign in with the temporary password `Temp@1234`. Admin username `admin`, user username `anu`. The app appends `@crm.local` and redirects by role. Change this password after first use.

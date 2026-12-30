@@ -2,21 +2,21 @@ create table profiles(id uuid primary key references auth.users on delete cascad
   username text, role text not null default 'caller' check(role in('admin','caller')), active boolean not null default false,
   reminder_sound boolean not null default true, reminder_browser_notify boolean not null default false);
 create table leads(id bigint generated always as identity primary key, name text, phone text not null unique,
-  place text, product text, assigned_to uuid references profiles, status text not null default 'New',
+  place text, product text, assigned_to uuid references profiles on delete set null, status text not null default 'New',
   follow_up date, follow_up_time time, premium numeric default 0, remarks text, last_called timestamptz, created_at timestamptz default now(),
   reminder_dismissed_at timestamptz, snoozed_until timestamptz, reminder_acknowledged_at timestamptz, reminder_slot text,
-  assigned_at timestamptz, is_reclaimed boolean not null default false, last_assigned_to uuid references profiles,
-  last_activity_at timestamptz, reclaimed_at timestamptz, created_by uuid references profiles,
+  assigned_at timestamptz, is_reclaimed boolean not null default false, last_assigned_to uuid references profiles on delete set null,
+  last_activity_at timestamptz, reclaimed_at timestamptz, created_by uuid references profiles on delete set null,
   owner_lock_code text, assignment_batch int, pool_serial int);
 create table calls(id bigint generated always as identity primary key, lead_id bigint references leads on delete cascade,
-  caller uuid references profiles, status text, remarks text, at timestamptz default now());
+  caller uuid references profiles on delete set null, status text, remarks text, at timestamptz default now());
 
 create function new_user() returns trigger language plpgsql security definer set search_path=public as $$
 begin insert into profiles(id,username) values(new.id,split_part(new.email,'@',1)); return new; end $$;
 create trigger on_user after insert on auth.users for each row execute function new_user();
 
 create function is_admin() returns boolean language sql security definer set search_path=public as
-$$ select exists(select 1 from profiles where id=auth.uid() and role='admin' and active) $$;
+$$ select exists(select 1 from profiles where id=auth.uid() and lower(btrim(role)) in('admin','manager') and active) $$;
 create function is_active() returns boolean language sql security definer set search_path=public as
 $$ select exists(select 1 from profiles where id=auth.uid() and active) $$;
 
@@ -29,6 +29,8 @@ create policy l_admin on leads for all using(is_admin()) with check(is_admin());
 create policy l_own on leads for select using(assigned_to=auth.uid() and is_active());
 create policy c_read on calls for select using(is_admin() or (is_active() and
   exists(select 1 from leads l where l.id=lead_id and l.assigned_to=auth.uid())));
+
+-- After this file, run migration.sql (it includes work_rules.sql), which also creates the Health Insurance Quick Premium Estimator tables and health settings.
 
 create function log_call(p_lead bigint,p_status text,p_follow date,p_premium numeric,p_remarks text)
 returns void language plpgsql security definer set search_path=public as $$

@@ -1,0 +1,8 @@
+﻿# Large health-rate dumps must never be attached, indexed, or read into LLM context.
+data/health-rates/**/*.csv
+data/health-rates/**/*.json
+**/health_premium_rates.*
+**/health_rider_rates.*
+
+# Keep compact batch metadata indexable.
+!data/health-rates/batch-manifest.json

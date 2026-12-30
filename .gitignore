@@ -1,0 +1,37 @@
+# Large health-rate dumps stay local / in Supabase. Do not commit to Git or Vercel.
+data/health-rates/**/*.csv
+data/health-rates/**/*.json
+data/health-rates/.cache/
+**/health_premium_rates.*
+**/health_rider_rates.*
+# Small batch index only
+!data/health-rates/batch-manifest.json
+
+# Local secrets and importer env
+.env
+.env.*
+.envrc
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+service-account*.json
+.secrets/
+
+# Supabase CLI cache
+supabase/.temp/
+supabase/.branches/
+
+# Dependencies and build artifacts
+node_modules/
+dist/
+build/
+.vercel/
+.netlify/
+.cache/
+*.log
+*.tmp
+Thumbs.db
+.DS_Store

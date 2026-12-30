@@ -1,0 +1,24 @@
+{
+  "batches": [
+    {
+      "batch_id": "final-bundle",
+      "includes": ["batch-1", "batch-2", "batch-3", "batch-4", "batch-5", "batch-6"],
+      "insurers": ["Star Health", "Niva Bupa", "Aditya Birla", "Care Health", "ManipalCigna", "HDFC ERGO", "ICICI Lombard", "Bajaj Allianz", "Tata AIG", "SBI General", "IndusInd (Reliance)", "Go Digit", "ACKO", "New India Assurance", "National Insurance", "Oriental Insurance", "United India"],
+      "premium_rows": 197901,
+      "rider_rows": 920,
+      "rule_rows": 213,
+      "base_not_found": 28,
+      "rider_not_found": 235,
+      "unlimited_si": 888,
+      "notes": "Default import source. Each row keeps its own batch_id. unlimited_si counts the exact upper-case spelling; 161 more rows spell it 'Unlimited'."
+    },
+    {
+      "batch_id": "batch-1",
+      "insurers": ["Star Health", "Niva Bupa", "Aditya Birla"],
+      "premium_rows": 65743,
+      "rider_rows": 79,
+      "rule_rows": 27,
+      "notes": "Included in final-bundle."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+# Rate data is served from Supabase. Keep raw dumps and local tooling out of deployments.
+data/
+scripts/
+*.sql
+_serve.js
+.env
+.env.*
+**/health_premium_rates.*
+**/health_rider_rates.*

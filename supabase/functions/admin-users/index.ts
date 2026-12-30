@@ -40,6 +40,11 @@ function publishableKey() {
   return Deno.env.get('SUPABASE_ANON_KEY') || ''
 }
 
+function normalizeRole(role: unknown) {
+  const value = String(role ?? '').trim().toLowerCase()
+  return value === 'manager' ? 'admin' : value
+}
+
 function crmEmail(username: string) {
   return `${username.trim().toLowerCase()}@crm.local`
 }
@@ -71,7 +76,7 @@ Deno.serve(async (req) => {
     .eq('id', userData.user.id)
     .single()
   if (actorError) return json({ error: actorError.message }, 500)
-  if (!actor || actor.role !== 'admin' || !actor.active) {
+  if (!actor || normalizeRole(actor.role) !== 'admin' || !actor.active) {
     return json({ error: 'Admin only' }, 403)
   }
 
@@ -82,13 +87,14 @@ Deno.serve(async (req) => {
     return json({ error: 'Invalid JSON' }, 400)
   }
 
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'Invalid JSON' }, 400)
   const action = String(body.action || '')
 
   try {
     if (action === 'create') {
       const username = String(body.username || '').trim().toLowerCase()
       const password = String(body.password || '')
-      const role = String(body.role || 'caller')
+      const role = normalizeRole(body.role || 'caller')
       const full_name = String(body.full_name || '').trim()
       const phone = String(body.phone || '').trim()
       const active = body.active !== false
@@ -110,7 +116,10 @@ Deno.serve(async (req) => {
         role,
         active,
       }).eq('id', created.user.id)
-      if (profileError) return json({ error: profileError.message }, 400)
+      if (profileError) {
+        await admin.auth.admin.deleteUser(created.user.id)
+        return json({ error: profileError.message }, 400)
+      }
       return json({ ok: true, id: created.user.id })
     }
 
@@ -121,23 +130,35 @@ Deno.serve(async (req) => {
       if (body.full_name !== undefined) patch.full_name = String(body.full_name || '').trim()
       if (body.phone !== undefined) patch.phone = String(body.phone || '').trim() || null
       if (body.role !== undefined) {
-        const role = String(body.role)
+        const role = normalizeRole(body.role)
         if (!['admin', 'caller'].includes(role)) return json({ error: 'Role must be admin or caller' }, 400)
         patch.role = role
       }
       if (body.active !== undefined) patch.active = Boolean(body.active)
+      if (id === actor.id && patch.active === false) return json({ error: 'You cannot deactivate your own admin account' }, 400)
+      if (id === actor.id && patch.role === 'caller') return json({ error: 'You cannot remove your own admin role' }, 400)
+      const { data: existing } = await admin.from('profiles').select('id, username').eq('id', id).maybeSingle()
+      if (!existing) return json({ error: 'User not found' }, 404)
+      let emailChanged = false
       if (body.username !== undefined) {
         const username = String(body.username || '').trim().toLowerCase()
         if (!/^[a-z0-9._-]{3,32}$/.test(username)) return json({ error: 'Invalid username' }, 400)
-        const { error: emailError } = await admin.auth.admin.updateUserById(id, { email: crmEmail(username) })
-        if (emailError) return json({ error: emailError.message }, 400)
-        patch.username = username
+        if (username !== String(existing.username || '').toLowerCase()) {
+          const { data: taken } = await admin.from('profiles').select('id').eq('username', username).neq('id', id).limit(1)
+          if (taken && taken.length) return json({ error: 'Username is already taken' }, 400)
+          const { error: emailError } = await admin.auth.admin.updateUserById(id, { email: crmEmail(username) })
+          if (emailError) return json({ error: emailError.message }, 400)
+          emailChanged = true
+          patch.username = username
+        }
       }
-      if (id === actor.id && patch.active === false) return json({ error: 'You cannot deactivate your own admin account' }, 400)
-      if (id === actor.id && patch.role === 'caller') return json({ error: 'You cannot remove your own admin role' }, 400)
 
+      if (!Object.keys(patch).length) return json({ ok: true })
       const { error: profileError } = await admin.from('profiles').update(patch).eq('id', id)
-      if (profileError) return json({ error: profileError.message }, 400)
+      if (profileError) {
+        if (emailChanged && existing.username) await admin.auth.admin.updateUserById(id, { email: crmEmail(existing.username) })
+        return json({ error: profileError.message }, 400)
+      }
       return json({ ok: true })
     }
 
@@ -159,13 +180,22 @@ Deno.serve(async (req) => {
 
       const { data: target } = await admin.from('profiles').select('id, role').eq('id', id).single()
       if (!target) return json({ error: 'User not found' }, 404)
-      if (target.role === 'admin') {
-        const { count } = await admin.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'admin').eq('active', true)
-        if ((count || 0) <= 1) return json({ error: 'Cannot delete the last active admin' }, 400)
+      if (reassign_to) {
+        const { data: next } = await admin.from('profiles').select('id, role, active').eq('id', reassign_to).maybeSingle()
+        if (!next || next.id === id || normalizeRole(next.role) !== 'caller' || !next.active) return json({ error: 'Choose an active telecaller to receive the leads' }, 400)
+      }
+      if (normalizeRole(target.role) === 'admin') {
+        const { data: activeProfiles } = await admin.from('profiles').select('id, role').eq('active', true)
+        const adminCount = (activeProfiles || []).filter((p) => normalizeRole(p.role) === 'admin').length
+        if (adminCount <= 1) return json({ error: 'Cannot delete the last active admin' }, 400)
       }
 
       const { error: leadError } = await admin.from('leads').update({ assigned_to: reassign_to }).eq('assigned_to', id)
       if (leadError) return json({ error: leadError.message }, 400)
+
+      await admin.from('leads').update({ last_assigned_to: null }).eq('last_assigned_to', id)
+      await admin.from('leads').update({ created_by: null }).eq('created_by', id)
+      await admin.from('calls').update({ caller: null }).eq('caller', id)
 
       const { error: deleteError } = await admin.auth.admin.deleteUser(id)
       if (deleteError) return json({ error: deleteError.message }, 400)
