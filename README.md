@@ -58,7 +58,9 @@ Health-only quotes for the 17 insurers in Batches 1–6. Term and Life are not i
 4. Open **Premium** in the CRM. Cards show the yearly premium, GST basis, cover, age band, the plan's own Kerala zone, and key features. Managers can open **Policy info** for the UIN, source, and calculation.
 5. Locally, `node _serve.js` serves rates straight from the bundle until Supabase is loaded.
 
-6. Run `health_settings.sql` (included in `migration.sql`). Admin > Settings > **Health Insurer & Plan Management** then controls which insurers and plans telecallers see, and the agency details printed on shared quote images. Until that SQL is run, these settings stay on the admin's device.
+6. Run `branding_public.sql` (included in `migration.sql`) so the login screen can show the logo uploaded in Admin > Settings. Until then the login screen uses the last logo saved on that device, or the Future Shield logo.
+7. Run `health_settings.sql` (included in `migration.sql`). Admin > Settings > **Health Insurer & Plan Management** then controls which insurers and plans telecallers see, and the agency details printed on shared quote images. Until that SQL is run, these settings stay on the admin's device.
+8. Run `phone_dedupe.sql` (included in `migration.sql`) so bulk upload and **Find & Remove Duplicates** can match phones after stripping `+91`, spaces, and a leading `0`. Until then, duplicate checks still run in the browser, and removal needs that SQL.
 
 The WhatsApp button on each card creates a PNG quote and a text summary of the plan. Phones open the share sheet with both. Desktops and unsupported browsers download the image, copy the summary, and show a preview with buttons to copy, download again, or open WhatsApp Web.
 
@@ -74,7 +76,7 @@ Do not attach the multi-MB dumps in chat or the browser. Never put the secret ke
 5. Caller: log in during shift hours. Attendance should auto-approve as Present, or Late after the grace period.
 6. Leave the caller idle past the timeout during working hours. Confirm the warning banner/modal, Resume Working, and the admin idle count.
 7. Caller: use Today, Call / WhatsApp / templates, No Answer, Follow Up Tomorrow, and Log call.
-8. Admin: add a lead to the unassigned pool, bulk upload Excel/CSV, assign by range/checkbox/equal split, reclaim or reassign, export CSV, attendance date/month filters, Approve/override, and attendance CSV export. Unattended assigned leads recycle after `unattended_recycle_days` (3–5, default 3) if there is no call, feedback, follow-up, or conversion.
+8. Admin: add a lead to the unassigned pool, bulk upload Excel/CSV, assign by range/checkbox/equal split, reclaim or reassign, export CSV, attendance date/month filters, Approve/override, and attendance CSV export. Bulk upload skips duplicate phones inside the file and against existing leads, with an optional update-existing toggle and a skipped-row CSV. **Find & Remove Duplicates** keeps the lead with call history, otherwise the most recently updated row. Unattended assigned leads recycle after `unattended_recycle_days` (3–5, default 3) if there is no call, feedback, follow-up, or conversion.
 9. Click Logout and confirm `logout_at` is stored on today's attendance row.
 10. Admin > QVP: pick a caller and quarter, set monthly targets and slab incentive %, Save. Caller > My QVP: check monthly/quarterly cards, gap, achievement %, estimated incentive, slab states, and that months before joining are hidden. Admin Team / QVP: open Incentive Achieved. Admin Reports: weekly range, break overtime, CSV/XLSX export.
 11. Caller > My Dashboard: check Total Calls, Connected, Converted, Working Time, Today's Follow-ups, Add Lead, and Start Work. Save & Next stays disabled until status, required follow-up date, and note are filled.

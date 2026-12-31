@@ -34,7 +34,8 @@
   <script src="js/health-settings.js?v=share2"></script>
   <script src="js/health-share.js?v=share2"></script>
   <script src="js/health-estimator.js?v=share2"></script>
-  <script src="js/work-rules.js?v=4"></script>
+  <script src="js/work-rules.js?v=5"></script>
+  <script src="js/phone.js?v=1"></script>
   <style>
     html, body { min-height: 100%; background: #F5F7FA; }
     body { font-family: Manrope, ui-sans-serif, system-ui, sans-serif; color: #0F172A; font-variant-numeric: tabular-nums; background:
@@ -83,7 +84,22 @@
     .excel-grid tbody tr.row-self-added { background: #ecfdf5; }
     .excel-grid tbody tr.row-not-connected.row-self-added { background: linear-gradient(90deg, #ecfdf5 0 8px, #fef2f2 8px); }
     .brand-mark { width: 2.5rem; height: 2.5rem; border-radius: 0.9rem; object-fit: contain; background: #1E5EFF; color: #fff; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; }
-    .brand-mark img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+    .brand-mark img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
+    .brand-mark.has-logo { background: transparent; }
+    .login-logo { display: inline-flex; align-items: center; justify-content: center; overflow: hidden; background: transparent; flex: none; }
+    .login-logo img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
+    .qup-donut { width: 8.5rem; height: 8.5rem; flex: none; }
+    .qup-donut circle { cursor: pointer; }
+    .queue-dock { display: none; }
+    .queue-modal.is-docked { z-index: 60; pointer-events: none; align-items: flex-end; justify-content: flex-end; padding: 0.75rem; }
+    .queue-modal.is-docked > .queue-veil { display: none; }
+    .queue-modal.is-docked .queue-sheet { pointer-events: auto; width: min(26rem, calc(100vw - 1.5rem)); max-height: none; border-radius: 1.15rem; }
+    .queue-modal.is-docked .queue-full { display: none; }
+    .queue-modal.is-docked .queue-dock { display: flex; }
+    @media (max-width: 1023px) {
+      .queue-modal.is-docked { padding: 0.65rem 0.65rem calc(4.6rem + env(safe-area-inset-bottom)); }
+      .queue-modal.is-docked .queue-sheet { width: 100%; }
+    }
     .tab-chip { flex-shrink: 0; border-radius: 999px; padding: 0.4rem 0.85rem; font-size: 0.875rem; font-weight: 600; }
     .tab-chip-on { background: #1E5EFF; color: #fff; }
     .tab-chip-off { background: #eef2f7; color: #475569; }
@@ -548,7 +564,7 @@ let assignedStatus = '';
 let assignedDate = '';
 let poolSelected = new Set();
 let rangeSplits = [];
-let bulkState = { fileName: '', headers: [], rows: [], map: { name: '', phone: '', place: '', product: '' }, summary: null, insertedIds: [] };
+let bulkState = { fileName: '', headers: [], rows: [], map: { name: '', phone: '', place: '', product: '' }, summary: null, insertedIds: [], updateExisting: false, skipped: [] };
 let loading = false;
 let searchTimer = null;
 let configured = !URL_.includes('YOUR-PROJECT') && !KEY.includes('YOUR-ANON');
@@ -599,6 +615,10 @@ let waTemplates = [];
 let queueRows = [];
 let queueIndex = 0;
 let queueOpen = false;
+let queueDocked = false;
+let queueOpenedAt = 0;
+let qupPrev = null;
+let qupPrevNote = '';
 let presence = { online: false, working_seconds: 0, idle_timeout_min: 15 };
 let presenceTick = Date.now();
 let presenceTimer = null;
@@ -624,7 +644,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<'
 const closed = (l) => CLOSED.has(l.status);
 const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 const digits = (p) => String(p || '').replace(/\D/g, '');
-const tenDigit = (p) => { const d = digits(p); return d.length === 12 && d.startsWith('91') ? d.slice(2) : d.length === 11 && d.startsWith('0') ? d.slice(1) : d; };
+const tenDigit = (p) => (typeof normalizePhone === 'function' ? normalizePhone(p) : (() => { const d = digits(p); return d.length === 12 && d.startsWith('91') ? d.slice(2) : d.length === 11 && d.startsWith('0') ? d.slice(1) : d; })());
+const leadPhoneKey = (l) => tenDigit(l?.phone_normalized || l?.phone);
 const waNumber = (p) => { const d = tenDigit(p); return d.length === 10 ? '91' + d : digits(p); };
 const displayName = (u) => (u && (u.full_name || u.username)) || 'User';
 const userName = (id) => { const u = users.find((x) => x.id === id); if (u) return displayName(u); if (id && id === me?.id) return displayName(me); return id ? 'Former user' : 'Unassigned'; };
@@ -684,17 +705,23 @@ function fail(error, fallback = 'Something went wrong') {
 }
 const ok = (r) => { if (r.error) fail(r.error); return r.data; };
 
-function closeModal() { modalRoot.innerHTML = ''; window.__modalWide = false; queueOpen = false; if (followQueueOpen) { followQueueOpen = false; setTimeout(checkFollowUpReminders, 0); } }
+function closeModal() { modalRoot.innerHTML = ''; window.__modalWide = false; queueOpen = false; queueDocked = false; document.body.classList.remove('queue-dock-open'); if (followQueueOpen) { followQueueOpen = false; setTimeout(checkFollowUpReminders, 0); } }
 function openModal(html, wide) {
-  if (!html.includes('id="q-save"')) queueOpen = false;
+  if (queueOpen && document.getElementById('q-save') && !html.includes('id="q-save"') && !html.includes('Resume Working')) {
+    toast('Return to feedback before opening another window', 'warn');
+    return;
+  }
+  if (!html.includes('id="q-save"')) { queueOpen = false; queueDocked = false; }
   if (!html.includes('id="start-followups"')) followQueueOpen = false;
   window.__modalWide = !!wide;
+  const queue = html.includes('id="q-save"');
   modalRoot.innerHTML = `
-    <div class="fixed inset-0 z-[80] flex items-end sm:items-center justify-center">
-      <button class="absolute inset-0 bg-slate-900/50" onclick="closeModal()" aria-label="Close"></button>
-      <div class="relative w-full ${window.__modalWide ? '' : 'sm:max-w-lg'} max-h-[92vh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] bg-white shadow-2xl ring-1 ring-slate-200 ${window.__modalWide ? 'sm:max-w-3xl' : ''}">${html}</div>
+    <div class="fixed inset-0 z-[80] flex items-end sm:items-center justify-center ${queue ? 'queue-modal' : ''}">
+      <button class="queue-veil absolute inset-0 bg-slate-900/50" onclick="closeModal()" aria-label="Close"></button>
+      <div class="queue-sheet relative w-full ${window.__modalWide ? '' : 'sm:max-w-lg'} max-h-[92vh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] bg-white shadow-2xl ring-1 ring-slate-200 ${window.__modalWide ? 'sm:max-w-3xl' : ''}">${html}</div>
     </div>`;
   icons();
+  syncQueueDock();
 }
 function confirmModal({ title, body, confirmLabel = 'Confirm', danger = false, onConfirm }) {
   window.__confirmAction = onConfirm;
@@ -1011,12 +1038,10 @@ function loginView(errorText) {
       <div class="login-layout">
         <aside class="login-stage">
           <div class="login-brand inline-flex items-center gap-3">
-            <div class="h-12 w-12 rounded-2xl text-white flex items-center justify-center shadow-gold" style="background:var(--login-accent);color:#fff">
-              ${shieldMarkHtml()}
-            </div>
+            ${loginLogoHtml('h-12 w-12')}
             <div>
               <div class="login-kicker">INSURANCE SALES</div>
-              <div class="text-3xl font-extrabold leading-none mt-1">Future Shield</div>
+              <div class="text-3xl font-extrabold leading-none mt-1" data-login-name>${esc(companyLabel())}</div>
             </div>
           </div>
           <div class="login-hero">
@@ -1042,11 +1067,9 @@ function loginView(errorText) {
               ${loginSceneHtml()}
               ${loginMascotHtml()}
               <div class="absolute left-3 top-3 z-10 inline-flex items-center gap-2 rounded-xl bg-white/88 px-2 py-1.5 shadow-sm">
-                <div class="h-8 w-8 rounded-xl text-white flex items-center justify-center" style="background:var(--login-accent);color:#fff">
-                  ${shieldMarkHtml()}
-                </div>
+                ${loginLogoHtml('h-8 w-8')}
                 <div class="pr-1">
-                  <div class="text-[11px] font-extrabold tracking-wide">Future Shield</div>
+                  <div class="text-[11px] font-extrabold tracking-wide" data-login-name>${esc(companyLabel())}</div>
                   <div class="login-mobile-role text-[10px] text-slate-500">${loginMode === 'admin' ? 'Manager sign in' : 'Telecaller sign in'}</div>
                 </div>
               </div>
@@ -1202,7 +1225,11 @@ async function start(existingSession) {
   }
   if (!session) {
     authSession = null;
-    return loginView();
+    restoreBranding();
+    loginView();
+    await loadPublicBranding();
+    if (!me) paintLoginBrand();
+    return;
   }
   authSession = session;
   if (!me || me.id !== session.user.id) {
@@ -1286,10 +1313,54 @@ function avatarHtml(user, size = 'h-9 w-9') {
   if (user?.photo_url) return `<img src="${esc(user.photo_url)}" alt="${esc(name)}" class="avatar ${size}">`;
   return `<span class="avatar ${size}">${esc(initials(name))}</span>`;
 }
+const BRAND_KEY = 'fs_branding';
+const FALLBACK_LOGO = 'assets/logos/future-shield.svg';
+function safeLogoUrl(url) {
+  const s = String(url || '').trim();
+  if (!s) return '';
+  if (/^data:image\/(png|jpeg|jpg|webp|svg\+xml)[;,]/i.test(s)) return s;
+  if (/^https:\/\//i.test(s)) return s;
+  if (/^assets\/logos\/[a-z0-9._-]+$/i.test(s)) return s;
+  return '';
+}
+function logoSrc() {
+  return safeLogoUrl(settings.company_logo_url) || FALLBACK_LOGO;
+}
+function cacheBranding() {
+  try { localStorage.setItem(BRAND_KEY, JSON.stringify({ name: companyLabel(), logo: safeLogoUrl(settings.company_logo_url) })); } catch (e) {}
+}
+function restoreBranding() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(BRAND_KEY) || 'null');
+    if (!raw || typeof raw !== 'object') return;
+    if (raw.name) settings.company_name = String(raw.name);
+    if (raw.logo) settings.company_logo_url = safeLogoUrl(raw.logo);
+  } catch (e) {}
+}
+async function loadPublicBranding() {
+  restoreBranding();
+  if (!configured) return;
+  try {
+    const res = await db.rpc('get_public_branding');
+    if (res.error || !res.data) return;
+    if (res.data.company_name) settings.company_name = String(res.data.company_name);
+    settings.company_logo_url = safeLogoUrl(res.data.company_logo_url);
+    cacheBranding();
+  } catch (e) {}
+}
+function paintLoginBrand() {
+  const src = logoSrc();
+  const name = companyLabel();
+  document.querySelectorAll('[data-login-logo]').forEach((img) => { img.src = src; img.alt = name + ' logo'; });
+  document.querySelectorAll('[data-login-name]').forEach((el) => { el.textContent = name; });
+}
 function brandMarkHtml(sizeClass = 'h-10 w-10') {
-  const url = settings.company_logo_url;
-  if (url) return `<span class="brand-mark ${sizeClass}"><img src="${esc(url)}" alt="Future Shield"></span>`;
-  return `<span class="brand-mark ${sizeClass}" style="color:#fff">${shieldMarkHtml()}</span>`;
+  const url = safeLogoUrl(settings.company_logo_url);
+  const src = url || FALLBACK_LOGO;
+  return `<span class="brand-mark has-logo ${sizeClass}"><img src="${esc(src)}" alt="${esc(companyLabel())} logo" onerror="this.onerror=null;this.src='${FALLBACK_LOGO}'"></span>`;
+}
+function loginLogoHtml(sizeClass) {
+  return `<span class="login-logo ${sizeClass}"><img data-login-logo src="${esc(logoSrc())}" alt="${esc(companyLabel())} logo" onerror="this.onerror=null;this.src='${FALLBACK_LOGO}'"></span>`;
 }
 function companyLabel() {
   const name = String(settings.company_name || APP_NAME || 'Future Shield');
@@ -1538,6 +1609,7 @@ function renderShell() {
   icons();
   paintWorkBanner(true);
   renderMain();
+  syncQueueDock();
 }
 function toggleSidebar() { sidebarOpen = !sidebarOpen; renderShell(); }
 function setView(next) {
@@ -1545,8 +1617,31 @@ function setView(next) {
   const target = next === 'qup' ? 'qvp' : next;
   const allowed = navItems().map((i) => i[0]);
   if (!isManager() && target === 'attendance') allowed.push('attendance');
+  if (queueOpen && document.getElementById('q-save')) queueDocked = true;
   view = allowed.includes(target) ? target : allowed[0];
   renderShell();
+  syncQueueDock();
+}
+function callClockText() {
+  if (!queueOpenedAt) return '0:00';
+  const s = Math.max(0, Math.floor((Date.now() - queueOpenedAt) / 1000));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function syncQueueDock() {
+  const modal = modalRoot.querySelector('.queue-modal');
+  const docked = !!(queueOpen && queueDocked && modal);
+  if (modal) modal.classList.toggle('is-docked', docked);
+  document.body.classList.toggle('queue-dock-open', docked);
+}
+function openPremiumFromCall() {
+  if (!queueOpen || !document.getElementById('q-save')) return setView('premium');
+  queueDocked = true;
+  setView('premium');
+}
+function returnToFeedback() {
+  if (!queueOpen || !document.getElementById('q-save')) return;
+  queueDocked = false;
+  syncQueueDock();
 }
 
 async function fetchTodayCalls() {
@@ -1645,8 +1740,11 @@ async function load() {
       return load();
     }
     if (!settingsRes.error && settingsRes.data) {
+      const prevBrand = logoSrc() + '|' + companyLabel();
       settings = { ...DEFAULT_SETTINGS, ...settingsRes.data };
       settingsLoaded = 'min_calls_required' in settingsRes.data;
+      cacheBranding();
+      if (logoSrc() + '|' + companyLabel() !== prevBrand) renderShell();
     }
     callRows = todayCallRows;
     callsHydrated = false;
@@ -2039,7 +2137,7 @@ async function saveNewLead() {
   const phone = tenDigit($('add-phone').value);
   if (!name) return toast('Name is required', 'error');
   if (!/^\d{10}$/.test(phone)) return toast('Enter a valid 10-digit phone number', 'error');
-  if (leads.some((l) => tenDigit(l.phone) === phone)) return toast('This phone number already exists', 'error');
+  if (leads.some((l) => leadPhoneKey(l) === phone)) return toast('This phone number already exists', 'error');
   if (me.role === 'caller') {
     const res = await db.rpc('add_reference_lead', { p_name: name, p_phone: phone, p_product: $('add-product').value.trim() });
     if (res.error) {
@@ -2075,7 +2173,7 @@ function openEditLead(id) {
 async function saveEditLead(id) {
   const phone = tenDigit($('ed-phone').value);
   if (!/^\d{10}$/.test(phone)) return toast('Enter a valid 10-digit phone number', 'error');
-  if (leads.some((l) => l.id !== id && tenDigit(l.phone) === phone)) return toast('This phone number already exists', 'error');
+  if (leads.some((l) => l.id !== id && leadPhoneKey(l) === phone)) return toast('This phone number already exists', 'error');
   ok(await db.from('leads').update({ name: $('ed-name').value.trim(), phone, place: $('ed-place').value.trim() || null, product: $('ed-product').value.trim() || null, remarks: $('ed-remarks').value.trim() }).eq('id', id));
   closeModal(); toast('Lead updated', 'success'); load();
 }
@@ -2109,15 +2207,17 @@ function parseImport(text) {
   let rows = raw.map(split);
   const head = rows[0].map((h) => h.toLowerCase());
   if (head.some((h) => ['name', 'phone', 'mobile', 'place', 'product'].includes(h))) rows = rows.slice(1);
-  const existing = new Set(leads.map((l) => tenDigit(l.phone)));
+  const existing = new Set(leads.map((l) => leadPhoneKey(l)));
   const seen = new Set();
   return rows.map((cols, i) => {
-    const phone = tenDigit(cols[1] || '');
+    const rawPhone = cols[1] || '';
+    const phone = tenDigit(rawPhone);
     let issue = '';
     if (!/^\d{10}$/.test(phone)) issue = 'Invalid phone';
-    else if (existing.has(phone) || seen.has(phone)) issue = 'Duplicate';
-    if (!issue) seen.add(phone);
-    return { i: i + 1, name: cols[0] || '', phone, place: cols[2] || '', product: cols[3] || '', issue };
+    else if (seen.has(phone)) issue = 'Duplicate in file';
+    else if (existing.has(phone)) issue = 'Already in database';
+    if (!issue || issue === 'Already in database') seen.add(phone);
+    return { i: i + 1, name: cols[0] || '', phone, rawPhone, place: cols[2] || '', product: cols[3] || '', issue };
   });
 }
 function renderImport() {
@@ -2150,9 +2250,9 @@ function previewImport() {
   const rows = parseImport(importDraft.text);
   const box = $('import-preview');
   if (!box) return rows;
-  box.innerHTML = `<p class="text-sm text-slate-600">${rows.filter((r) => !r.issue).length} valid · ${rows.filter((r) => r.issue === 'Invalid phone').length} invalid · ${rows.filter((r) => r.issue === 'Duplicate').length} duplicate</p>
+  box.innerHTML = `<p class="text-sm text-slate-600">${rows.filter((r) => !r.issue).length} valid · ${rows.filter((r) => r.issue === 'Invalid phone').length} invalid · ${rows.filter((r) => r.issue === 'Duplicate in file' || r.issue === 'Already in database').length} duplicate</p>
     <div class="mt-2 max-h-56 overflow-auto rounded-xl ring-1 ring-[#e2e8f0]"><table class="w-full text-xs"><thead class="bg-[#F8FAFC] text-left"><tr><th class="p-2">#</th><th class="p-2">Name</th><th class="p-2">Phone</th><th class="p-2">Place</th><th class="p-2">Product</th><th class="p-2">Status</th></tr></thead>
-    <tbody>${rows.slice(0, 80).map((r) => `<tr class="border-t ${r.issue ? 'bg-rose-50' : ''}"><td class="p-2">${r.i}</td><td class="p-2">${esc(r.name)}</td><td class="p-2">${esc(r.phone)}</td><td class="p-2">${esc(r.place)}</td><td class="p-2">${esc(r.product)}</td><td class="p-2">${esc(r.issue || 'Ready')}</td></tr>`).join('')}</tbody></table></div>`;
+    <tbody>${rows.slice(0, 80).map((r) => `<tr class="border-t ${r.issue ? 'bg-rose-50' : ''}"><td class="p-2">${r.i}</td><td class="p-2">${esc(r.name)}</td><td class="p-2">${esc(r.rawPhone || r.phone)}</td><td class="p-2">${esc(r.place)}</td><td class="p-2">${esc(r.product)}</td><td class="p-2">${esc(r.issue || 'Ready')}</td></tr>`).join('')}</tbody></table></div>`;
   return rows;
 }
 async function runImport() {
@@ -2165,10 +2265,16 @@ async function runImport() {
   const ids = importDraft.mode === 'one' ? (importDraft.one ? [importDraft.one] : []) : importDraft.selectedCallers;
   if (!ids.length) return toast('Select at least one caller', 'error');
   const payload = rows.map((r, i) => ({ name: r.name, phone: r.phone, place: r.place, product: r.product, assigned_to: ids[i % ids.length], status: 'New', source: 'import' }));
-  let res = await db.from('leads').upsert(payload, { onConflict: 'phone', ignoreDuplicates: true }).select();
-  if (res.error && /source/i.test(res.error.message)) res = await db.from('leads').upsert(payload.map(({ source, ...rest }) => rest), { onConflict: 'phone', ignoreDuplicates: true }).select();
-  if (res.error) return toast(res.error.message, 'error');
-  toast((res.data?.length || 0) + ' added, duplicates skipped', 'success');
+  let added = 0;
+  for (let i = 0; i < payload.length; i += 150) {
+    const chunk = payload.slice(i, i + 150);
+    let res = await db.from('leads').upsert(chunk, { onConflict: 'phone', ignoreDuplicates: true }).select();
+    if (res.error && /source/i.test(res.error.message)) res = await db.from('leads').upsert(chunk.map(({ source, ...rest }) => rest), { onConflict: 'phone', ignoreDuplicates: true }).select();
+    if (res.error && /phone_normalized|unique/i.test(res.error.message)) return toast('This phone number already exists', 'error');
+    if (res.error) return toast(res.error.message, 'error');
+    added += res.data?.length || 0;
+  }
+  toast(added + ' added, duplicates skipped', 'success');
   importDraft.text = '';
   load();
 }
@@ -2273,6 +2379,7 @@ function renderAdminLeads(main) {
       <div class="flex flex-wrap gap-2">
         <button onclick="openAddLead()" class="btn-primary text-sm"><i data-lucide="plus" class="w-4 h-4"></i> Add Lead</button>
         <button onclick="startBulkUpload()" class="btn-ghost text-sm"><i data-lucide="upload" class="w-4 h-4"></i> Bulk Upload</button>
+        <button onclick="findDuplicateLeads()" class="btn-ghost text-sm"><i data-lucide="copy" class="w-4 h-4"></i> Find & Remove Duplicates</button>
         <button onclick="exportAdminCsv()" class="btn-ghost text-sm"><i data-lucide="download" class="w-4 h-4"></i> Export CSV</button>
       </div>
     </div>
@@ -2544,6 +2651,79 @@ async function autoDistributeLeadsNow() {
 function exportAdminCsv() {
   exportExcelRows(adminLeadRows(), 'future-shield-leads-' + todayStr() + '.csv');
 }
+function clientDuplicatePreview() {
+  const groups = new Map();
+  leads.forEach((l) => {
+    const key = leadPhoneKey(l);
+    if (!/^\d{10}$/.test(key)) return;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(l);
+  });
+  const samples = [];
+  let extra = 0;
+  groups.forEach((rows, phone) => {
+    if (rows.length < 2) return;
+    extra += rows.length - 1;
+    const ranked = rows.slice().sort((a, b) => {
+      const hist = (x) => (x.last_called || (x.status && !['New', 'Unassigned'].includes(x.status)) || x.remarks || x.follow_up || Number(x.premium) > 0) ? 1 : 0;
+      if (hist(b) !== hist(a)) return hist(b) - hist(a);
+      const ta = new Date(a.last_activity_at || a.last_called || a.created_at || 0).getTime();
+      const tb = new Date(b.last_activity_at || b.last_called || b.created_at || 0).getTime();
+      if (tb !== ta) return tb - ta;
+      return a.id - b.id;
+    });
+    samples.push({ phone, keep_id: ranked[0].id, keep_name: ranked[0].name, keep_phone: ranked[0].phone, count: rows.length, remove_ids: ranked.slice(1).map((r) => r.id) });
+  });
+  return { groups: samples.length, extra_rows: extra, samples: samples.slice(0, 25) };
+}
+async function findDuplicateLeads() {
+  if (me?.role !== 'admin' && !isManager()) return toast('Admin only', 'error');
+  toast('Scanning leads for duplicate phone numbers…', 'info');
+  let preview = null;
+  let sqlReady = true;
+  const res = await db.rpc('preview_duplicate_leads');
+  if (res.error) { sqlReady = false; preview = clientDuplicatePreview(); }
+  else preview = res.data || { groups: 0, extra_rows: 0, samples: [] };
+  const groups = Number(preview.groups || 0);
+  const extra = Number(preview.extra_rows || 0);
+  if (!groups) {
+    openModal(`<div class="p-5"><div class="flex items-center justify-between mb-3"><h2 class="text-2xl font-extrabold">Find & Remove Duplicates</h2><button onclick="closeModal()" class="text-slate-500">Close</button></div>
+      <p class="text-sm text-slate-600">No duplicate phone numbers were found. Numbers are compared after removing spaces, +91, and leading 0.</p></div>`);
+    return;
+  }
+  const rows = (preview.samples || []).map((g) => `<tr class="border-t"><td class="p-2">${esc(g.keep_phone || g.phone)}</td><td class="p-2">${esc(g.keep_name || '—')}</td><td class="p-2">${g.count}</td><td class="p-2">${(g.remove_ids || []).length}</td></tr>`).join('');
+  openModal(`<div class="p-5"><div class="flex items-center justify-between mb-3"><h2 class="text-2xl font-extrabold">Find & Remove Duplicates</h2><button onclick="closeModal()" class="text-slate-500">Close</button></div>
+    <p class="text-sm text-slate-600">Found <b>${groups}</b> duplicate phone group${groups === 1 ? '' : 's'} and <b>${extra}</b> extra row${extra === 1 ? '' : 's'} to remove.</p>
+    <p class="text-sm text-slate-500 mt-2">The kept lead is the one with call feedback, status, or follow-up history. If none have history, the most recently updated lead is kept. Call logs stay on the kept lead.</p>
+    ${sqlReady ? '' : '<p class="text-sm text-amber-700 mt-2">Run phone_dedupe.sql in Supabase before removing duplicates, so call history can be moved onto the kept lead.</p>'}
+    <div class="mt-3 max-h-56 overflow-auto rounded-xl ring-1 ring-slate-200"><table class="w-full text-xs"><thead class="bg-slate-50 text-left"><tr><th class="p-2">Phone</th><th class="p-2">Keep</th><th class="p-2">Rows</th><th class="p-2">Remove</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${groups > 25 ? `<p class="text-xs text-slate-500 mt-2">Showing the first 25 groups.</p>` : ''}
+    <div class="mt-4 flex gap-2"><button onclick="closeModal()" class="btn-ghost flex-1">Cancel</button><button onclick="confirmRemoveDuplicateLeads(${extra})" class="flex-1 rounded-xl bg-rose-600 text-white py-2.5 font-semibold">Remove ${extra} duplicate${extra === 1 ? '' : 's'}</button></div>
+  </div>`, true);
+}
+function confirmRemoveDuplicateLeads(extra) {
+  confirmModal({
+    title: 'Remove duplicate leads?',
+    body: `This deletes ${extra} extra lead row${extra === 1 ? '' : 's'}. Call history is moved onto the kept lead for each phone number.`,
+    confirmLabel: 'Remove duplicates',
+    danger: true,
+    onConfirm: removeDuplicateLeads
+  });
+}
+async function removeDuplicateLeads() {
+  let removed = 0;
+  let moved = 0;
+  for (let i = 0; i < 200; i++) {
+    const res = await db.rpc('remove_duplicate_leads', { p_limit: 80 });
+    if (res.error) return toast(res.error.message + ' Run phone_dedupe.sql in Supabase, then try again.', 'error');
+    const n = Number(res.data?.removed || 0);
+    removed += n;
+    moved += Number(res.data?.moved_calls || 0);
+    if (!n) break;
+  }
+  toast(removed + ' duplicate lead' + (removed === 1 ? '' : 's') + ' removed' + (moved ? ', ' + moved + ' call log' + (moved === 1 ? '' : 's') + ' kept' : ''), 'success');
+  load();
+}
 function downloadSampleTemplate() {
   if (window.XLSX) {
     const wb = XLSX.utils.book_new();
@@ -2569,31 +2749,34 @@ function guessColumnMap(headers) {
 }
 function mappedBulkRows() {
   const map = bulkState.map;
-  const existing = new Set(leads.map((l) => tenDigit(l.phone)));
+  const existing = new Set(leads.map((l) => leadPhoneKey(l)));
   const seen = new Set();
   return bulkState.rows.map((cols, i) => {
     const name = String(cols[Number(map.name)] ?? '').trim();
-    const phone = tenDigit(cols[Number(map.phone)] ?? '');
+    const rawPhone = String(cols[Number(map.phone)] ?? '').trim();
+    const phone = tenDigit(rawPhone);
     const place = map.place === '' ? '' : String(cols[Number(map.place)] ?? '').trim();
     const product = map.product === '' ? '' : String(cols[Number(map.product)] ?? '').trim();
     let issue = '';
     if (!name) issue = 'Name required';
     else if (!/^\d{10}$/.test(phone)) issue = 'Invalid phone';
-    else if (existing.has(phone) || seen.has(phone)) issue = 'Duplicate';
-    if (!issue) seen.add(phone);
-    return { i: i + 1, name, phone, place, product, issue };
+    else if (seen.has(phone)) issue = 'Duplicate in file';
+    else if (existing.has(phone)) issue = bulkState.updateExisting ? 'Will update' : 'Already in database';
+    if (!issue || issue === 'Already in database' || issue === 'Will update') seen.add(phone);
+    return { i: i + 1, name, phone, rawPhone, place, product, issue };
   });
 }
 function startBulkUpload() {
-  bulkState = { fileName: '', headers: [], rows: [], map: { name: '', phone: '', place: '', product: '' }, summary: null, insertedIds: [] };
+  bulkState = { fileName: '', headers: [], rows: [], map: { name: '', phone: '', place: '', product: '' }, summary: null, insertedIds: [], updateExisting: false, skipped: [] };
   openBulkUpload();
 }
 function openBulkUpload() {
   openModal(`<div class="p-5"><div class="flex items-center justify-between mb-4"><h2 class="text-2xl font-extrabold">Bulk Upload</h2><button onclick="closeModal()" class="text-slate-500">Close</button></div>
-    <p class="text-sm text-slate-500 mb-3">Upload .xlsx, .xls, or .csv. Name and Phone Number are required. Place and Product can be blank. New leads go to the Unassigned Pool unless you assign them after import.</p>
+    <p class="text-sm text-slate-500 mb-3">Upload .xlsx, .xls, or .csv. Name and Phone Number are required. Place and Product can be blank. Phone numbers are matched after removing spaces, +91, and leading 0. New leads go to the Unassigned Pool unless you assign them after import.</p>
     <div class="flex flex-wrap gap-2 mb-3">
       <button onclick="downloadSampleTemplate()" class="btn-ghost text-sm">Download Sample Template</button>
     </div>
+    <label class="flex items-center gap-2 text-sm mb-3"><input id="bulk-update-existing" type="checkbox" ${bulkState.updateExisting ? 'checked' : ''} onchange="toggleBulkUpdateExisting(this.checked)"> Update existing leads when the phone number already exists</label>
     <input id="bulk-file" type="file" accept=".xlsx,.xls,.csv" class="field" onchange="readBulkFile(this.files[0])">
     <div id="bulk-map" class="mt-3"></div>
     <div id="bulk-preview" class="mt-3"></div>
@@ -2602,18 +2785,33 @@ function openBulkUpload() {
   if (bulkState.headers.length) renderBulkMap();
   if (bulkState.summary) renderBulkSummary();
 }
+function toggleBulkUpdateExisting(on) {
+  bulkState.updateExisting = !!on;
+  if (bulkState.headers.length) previewBulkMap();
+}
 function renderBulkSummary() {
   const box = $('bulk-summary');
   const summary = bulkState.summary;
   if (!box || !summary) return;
+  const skipped = (summary.skippedFile || 0) + (summary.skippedDb || 0);
   box.innerHTML = `<div class="rounded-xl bg-slate-50 p-3 text-sm">
     <div class="font-semibold mb-1">Import summary</div>
-    <div>Inserted: ${summary.inserted || 0}</div>
-    <div>Duplicates skipped: ${summary.duplicates || 0}</div>
+    <div>Total rows read: ${summary.total || 0}</div>
+    <div>New leads added: ${summary.inserted || 0}</div>
+    ${summary.updated ? `<div>Existing leads updated: ${summary.updated}</div>` : ''}
+    <div>Duplicates skipped: ${skipped} <span class="text-slate-500">(${summary.skippedFile || 0} inside file, ${summary.skippedDb || 0} already in database)</span></div>
     <div>Invalid rows: ${summary.invalid || 0}</div>
+    ${bulkState.skipped.length ? `<button onclick="downloadSkippedDuplicates()" class="btn-ghost text-sm mt-2">Download skipped duplicate rows</button>` : ''}
     ${bulkState.insertedIds.length ? `<label class="block mt-3 text-sm">Assign imported leads now (optional)<select id="bulk-assign-after" class="field mt-1"><option value="">Keep in Unassigned Pool</option>${callers().map((u) => `<option value="${esc(u.id)}">${esc(displayName(u))}</option>`).join('')}</select></label>
     <button onclick="assignImportedLeads()" class="btn-primary text-sm mt-2">Assign imported leads</button>` : ''}
   </div>`;
+}
+function downloadSkippedDuplicates() {
+  const lines = ['Row,Name,Phone,Normalized Phone,Place,Product,Reason'];
+  bulkState.skipped.forEach((r) => {
+    lines.push([r.i, r.name, r.rawPhone || r.phone, r.phone, r.place, r.product, r.issue].map(csvCell).join(','));
+  });
+  downloadCsv('skipped-duplicate-leads-' + todayStr() + '.csv', lines);
 }
 async function readBulkFile(file) {
   if (!file) return;
@@ -2626,7 +2824,7 @@ async function readBulkFile(file) {
   } catch (e) { return toast('Could not read that file. Use .xlsx, .xls, or .csv.', 'error'); }
   if (!aoa.length) return toast('The file is empty', 'error');
   const headers = (aoa[0] || []).map((h) => String(h || '').trim());
-  bulkState = { fileName: file.name, headers, rows: aoa.slice(1).filter((r) => r.some((c) => String(c || '').trim())), map: guessColumnMap(headers), summary: null, insertedIds: [] };
+  bulkState = { fileName: file.name, headers, rows: aoa.slice(1).filter((r) => r.some((c) => String(c || '').trim())), map: guessColumnMap(headers), summary: null, insertedIds: [], updateExisting: !!$('bulk-update-existing')?.checked, skipped: [] };
   renderBulkMap();
 }
 function renderBulkMap() {
@@ -2654,24 +2852,63 @@ function previewBulkMap() {
     return [];
   }
   const rows = mappedBulkRows();
-  box.innerHTML = `<p class="text-sm text-slate-600">${rows.filter((r) => !r.issue).length} ready · ${rows.filter((r) => r.issue === 'Duplicate').length} duplicate · ${rows.filter((r) => r.issue && r.issue !== 'Duplicate').length} invalid</p>
+  const ready = rows.filter((r) => !r.issue || r.issue === 'Will update').length;
+  const dupFile = rows.filter((r) => r.issue === 'Duplicate in file').length;
+  const dupDb = rows.filter((r) => r.issue === 'Already in database' || r.issue === 'Will update').length;
+  box.innerHTML = `<p class="text-sm text-slate-600">${ready} ready · ${dupFile} duplicate in file · ${dupDb} already in database · ${rows.filter((r) => r.issue && !['Duplicate in file', 'Already in database', 'Will update'].includes(r.issue)).length} invalid</p>
     <div class="mt-2 max-h-56 overflow-auto rounded-xl ring-1 ring-slate-200"><table class="w-full text-xs"><thead class="bg-slate-50 text-left"><tr><th class="p-2">#</th><th class="p-2">Name</th><th class="p-2">Phone</th><th class="p-2">Place</th><th class="p-2">Product</th><th class="p-2">Check</th></tr></thead>
-    <tbody>${rows.slice(0, 80).map((r) => `<tr class="border-t ${r.issue ? 'bg-rose-50' : ''}"><td class="p-2">${r.i}</td><td class="p-2">${esc(r.name)}</td><td class="p-2">${esc(r.phone)}</td><td class="p-2">${esc(r.place || '—')}</td><td class="p-2">${esc(r.product || '—')}</td><td class="p-2">${esc(r.issue || 'Ready')}</td></tr>`).join('')}</tbody></table></div>
+    <tbody>${rows.slice(0, 80).map((r) => `<tr class="border-t ${r.issue && r.issue !== 'Will update' ? 'bg-rose-50' : r.issue === 'Will update' ? 'bg-amber-50' : ''}"><td class="p-2">${r.i}</td><td class="p-2">${esc(r.name)}</td><td class="p-2">${esc(r.rawPhone || r.phone)}</td><td class="p-2">${esc(r.place || '—')}</td><td class="p-2">${esc(r.product || '—')}</td><td class="p-2">${esc(r.issue || 'Ready')}</td></tr>`).join('')}</tbody></table></div>
     <button onclick="runBulkImport()" class="btn-primary text-sm mt-3">Import to Unassigned Pool</button>`;
   return rows;
 }
 async function runBulkImport() {
-  const rows = previewBulkMap().filter((r) => !r.issue);
-  if (!rows.length) return toast('No valid rows to import', 'error');
+  const all = previewBulkMap();
+  const updateExisting = !!bulkState.updateExisting;
+  const skipped = all.filter((r) => r.issue === 'Duplicate in file' || (!updateExisting && r.issue === 'Already in database'));
+  const rows = all.filter((r) => !r.issue || (updateExisting && r.issue === 'Will update'));
+  if (!rows.length && !skipped.length) return toast('No valid rows to import', 'error');
+  if (!rows.length) {
+    bulkState.skipped = skipped;
+    bulkState.summary = { total: all.length, inserted: 0, updated: 0, skippedFile: skipped.filter((r) => r.issue === 'Duplicate in file').length, skippedDb: skipped.filter((r) => r.issue === 'Already in database').length, invalid: all.filter((r) => r.issue && !['Duplicate in file', 'Already in database'].includes(r.issue)).length };
+    bulkState.insertedIds = [];
+    renderBulkSummary();
+    return toast('No new leads to add. Duplicate rows were skipped.', 'warn');
+  }
   if (assignBusy) return;
   assignBusy = true;
-  const res = await db.rpc('import_pool_leads', { p_rows: rows.map((r) => ({ name: r.name, phone: r.phone, place: r.place, product: r.product })) });
+  const summary = { inserted: 0, updated: 0, duplicates: 0, invalid: 0, ids: [] };
+  try {
+    for (let i = 0; i < rows.length; i += 150) {
+      const chunk = rows.slice(i, i + 150).map((r) => ({ name: r.name, phone: r.phone, place: r.place, product: r.product }));
+      let res = await db.rpc('import_pool_leads', { p_rows: chunk, p_update: updateExisting });
+      if (res.error && /p_update|import_pool_leads|schema cache|Could not find/i.test(res.error.message)) {
+        if (updateExisting) throw new Error('Run phone_dedupe.sql in Supabase before updating existing leads.');
+        res = await db.rpc('import_pool_leads', { p_rows: chunk });
+      }
+      if (res.error) throw res.error;
+      const part = res.data || {};
+      summary.inserted += Number(part.inserted || 0);
+      summary.updated += Number(part.updated || 0);
+      summary.duplicates += Number(part.duplicates || 0);
+      summary.invalid += Number(part.invalid || 0);
+      summary.ids.push(...(part.ids || []));
+    }
+  } catch (err) {
+    assignBusy = false;
+    return toast(err.message || 'Import failed', 'error');
+  }
   assignBusy = false;
-  if (res.error) return toast(res.error.message, 'error');
-  const summary = res.data || {};
-  bulkState.summary = summary;
-  bulkState.insertedIds = summary.ids || [];
-  toast((summary.inserted || 0) + ' inserted, ' + (summary.duplicates || 0) + ' duplicates skipped', 'success');
+  bulkState.skipped = skipped;
+  bulkState.summary = {
+    total: all.length,
+    inserted: summary.inserted,
+    updated: summary.updated,
+    skippedFile: skipped.filter((r) => r.issue === 'Duplicate in file').length,
+    skippedDb: skipped.filter((r) => r.issue === 'Already in database').length + Math.max(0, summary.duplicates - skipped.filter((r) => r.issue === 'Already in database').length),
+    invalid: all.filter((r) => r.issue && !['Duplicate in file', 'Already in database', 'Will update'].includes(r.issue)).length + summary.invalid
+  };
+  bulkState.insertedIds = summary.ids;
+  toast((summary.inserted || 0) + ' added, ' + ((bulkState.summary.skippedFile || 0) + (bulkState.summary.skippedDb || 0)) + ' duplicates skipped', 'success');
   await load();
   openBulkUpload();
 }
@@ -3179,6 +3416,7 @@ async function saveSettings() {
   }
   ok(await db.from('crm_settings').upsert(payload));
   settings = { ...settings, ...payload };
+  cacheBranding();
   toast('Settings saved', 'success');
   renderShell();
 }
@@ -3195,6 +3433,7 @@ async function saveCompanyLogo() {
   const res = await db.rpc('save_company_logo', { p_url: url });
   if (res.error) return toast(res.error.message, 'error');
   settings = { ...settings, company_logo_url: url };
+  cacheBranding();
   toast('Company logo updated', 'success');
   renderShell();
 }
@@ -3354,6 +3593,7 @@ function syncPresencePills() {
 }
 function paintClocks() {
   paintWorkTimers();
+  document.querySelectorAll('[data-call-clock]').forEach((el) => { el.textContent = callClockText(); });
   const breakTimer = $('break-timer');
   if (breakTimer) breakTimer.textContent = formatDuration(breakSecondsNow());
   const breakRemain = $('break-remaining');
@@ -3782,12 +4022,19 @@ function applyQupDraft(data) {
     label: s.label || `${s.threshold_percent}%`
   }));
 }
+function qupPrevPeriod(year, quarter) {
+  return quarter <= 1 ? { year: year - 1, quarter: 4 } : { year, quarter: quarter - 1 };
+}
+async function fetchQupPeriod(userId, year, quarter) {
+  let res = await db.rpc('get_qvp', { p_user: userId, p_year: year, p_quarter: quarter });
+  if (res.error && /get_qvp|schema cache|does not exist/i.test(res.error.message)) {
+    res = await db.rpc('get_qup', { p_user: userId, p_year: year, p_quarter: quarter });
+  }
+  return res;
+}
 async function fetchQup(userId) {
   ensureQupPeriod();
-  let res = await db.rpc('get_qvp', { p_user: userId, p_year: qupYear, p_quarter: qupQuarter });
-  if (res.error && /get_qvp|schema cache|does not exist/i.test(res.error.message)) {
-    res = await db.rpc('get_qup', { p_user: userId, p_year: qupYear, p_quarter: qupQuarter });
-  }
+  const res = await fetchQupPeriod(userId, qupYear, qupQuarter);
   if (res.error) {
     if (/get_qvp|get_qup|schema cache|does not exist|qup_/i.test(res.error.message)) {
       throw new Error('Run migration.sql to enable Quarterly Variable Pay (QVP).');
@@ -3840,6 +4087,55 @@ function renderQupSummary(data) {
         <div class="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-sm">Estimated incentive <b class="tabular">${inr(incentive)}</b>${data.active_threshold ? ` · ${esc(String(data.active_threshold))}% slab` : ' · No slab unlocked yet'}</div>
       </div>
     </div>`;
+}
+function qupDonutSvg(months) {
+  const rows = months || [];
+  const values = rows.map((m) => Math.max(0, Number(m.achieved) || 0));
+  const total = values.reduce((s, n) => s + n, 0);
+  const colors = ['#1E5EFF', '#38BDF8', '#818CF8'];
+  const r = 42, c = 2 * Math.PI * r;
+  let offset = 0;
+  const slices = total ? values.map((v, i) => {
+    const len = (v / total) * c;
+    const dash = `${len} ${c - len}`;
+    const label = `${qupMonthLabel(rows[i].period_month)}: ${inr(v)}`;
+    const el = `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${colors[i]}" stroke-width="16" stroke-dasharray="${dash}" stroke-dashoffset="${-offset}" transform="rotate(-90 60 60)"><title>${esc(label)}</title></circle>`;
+    offset += len;
+    return el;
+  }).join('') : `<circle cx="60" cy="60" r="${r}" fill="none" stroke="#E2E8F0" stroke-width="16"></circle>`;
+  return `<svg class="qup-donut" viewBox="0 0 120 120" role="img" aria-label="Previous quarter monthly achievement">${slices}<text x="60" y="56" text-anchor="middle" fill="#0F172A" font-size="11" font-weight="700">${total ? inr(total) : '—'}</text><text x="60" y="72" text-anchor="middle" fill="#64748B" font-size="9">achieved</text></svg>`;
+}
+function renderQupPrevious() {
+  const prev = qupPrevPeriod(qupYear, qupQuarter);
+  const label = qupQuarterLabel(prev.year, prev.quarter);
+  if (qupPrevNote === 'before-join') {
+    return `<div class="panel p-4 mb-4"><div class="page-kicker">PREVIOUS QUARTER</div><h3 class="font-extrabold text-xl mt-1">${esc(label)}</h3><p class="mt-2 text-sm text-slate-500">No previous-quarter payout yet. This quarter is before the joining month.</p></div>`;
+  }
+  if (qupPrevNote === 'error' || !qupPrev) {
+    return `<div class="panel p-4 mb-4"><div class="page-kicker">PREVIOUS QUARTER</div><h3 class="font-extrabold text-xl mt-1">${esc(label)}</h3><p class="mt-2 text-sm text-slate-500">Previous-quarter achievement is not available right now.</p></div>`;
+  }
+  const months = qupPrev.months || [];
+  const achieved = Number(qupPrev.quarterly_achieved || 0);
+  const target = Number(qupPrev.quarterly_target || 0);
+  const incentive = Number(qupPrev.estimated_incentive || 0);
+  const empty = achieved <= 0 && incentive <= 0;
+  return `<div class="panel p-4 mb-4">
+    <div class="page-kicker">PREVIOUS QUARTER</div>
+    <h3 class="font-extrabold text-xl mt-1">${esc(label)}</h3>
+    ${empty ? '<p class="mt-2 text-sm text-slate-500">No previous-quarter payout yet.</p>' : `
+    <div class="mt-3 flex flex-wrap items-center gap-4">
+      ${qupDonutSvg(months)}
+      <div class="min-w-0 flex-1">
+        <div class="grid grid-cols-2 gap-2 text-sm">
+          <div><div class="text-xs text-slate-500">Target</div><div class="font-semibold tabular">${inr(target)}</div></div>
+          <div><div class="text-xs text-slate-500">Achieved</div><div class="font-semibold tabular">${inr(achieved)}</div></div>
+          <div><div class="text-xs text-slate-500">Achievement</div><div class="font-semibold tabular">${target > 0 ? qupPct(achieved, target) + '%' : '—'}</div></div>
+          <div><div class="text-xs text-slate-500">Incentive earned</div><div class="font-semibold tabular">${inr(incentive)}</div></div>
+        </div>
+        <ul class="mt-3 space-y-1 text-sm">${months.map((m, i) => `<li class="flex items-center justify-between gap-2"><span class="inline-flex items-center gap-2"><span class="h-2.5 w-2.5 rounded-full" style="background:${['#1E5EFF', '#38BDF8', '#818CF8'][i]}"></span>${esc(qupMonthLabel(m.period_month))}</span><b class="tabular">${inr(m.achieved)}</b></li>`).join('')}</ul>
+      </div>
+    </div>`}
+  </div>`;
 }
 function renderQupSlabs(data, editable) {
   const slabs = editable ? qupDraftSlabs : (data?.slabs || []);
@@ -3898,10 +4194,24 @@ function renderQup(main) {
   qupLoading = true;
   const seq = ++qupSeq;
   const stale = () => seq !== qupSeq || !me || view !== 'qvp' || !main.isConnected;
-  fetchQup(userId).then((data) => {
+  fetchQup(userId).then(async (data) => {
+    if (stale()) return;
+    applyQupDraft(data);
+    qupPrev = null;
+    qupPrevNote = '';
+    const prev = qupPrevPeriod(data.year, data.quarter);
+    if (me.role !== 'admin' && !qupQuarterAllowed(prev.year, prev.quarter)) qupPrevNote = 'before-join';
+    else {
+      try {
+        const res = await fetchQupPeriod(userId, prev.year, prev.quarter);
+        if (res.error) throw res.error;
+        qupPrev = res.data;
+      } catch (e) {
+        qupPrevNote = /before your joining/i.test(e.message || '') ? 'before-join' : 'error';
+      }
+    }
     if (stale()) return;
     qupLoading = false;
-    applyQupDraft(data);
     paintQup(main);
   }).catch((err) => {
     if (stale()) return;
@@ -3930,6 +4240,7 @@ function paintQup(main) {
       <div class="mb-4"><div class="page-kicker">QUARTERLY VARIABLE PAY</div><h2 class="page-title" title="Quarterly Variable Pay">My QVP</h2><p class="text-sm text-slate-500 mt-1">Quarterly Variable Pay</p></div>
       ${filters}
       ${renderQupSummary(qupData)}
+      ${renderQupPrevious()}
       ${renderQupSlabs(qupData, false)}`;
     icons();
     return;
@@ -3963,6 +4274,7 @@ function paintQup(main) {
       <button onclick="saveQupAdmin()" class="btn-primary mt-4">Save targets and slabs</button>
     </div>
     ${renderQupSummary(qupData)}
+    ${renderQupPrevious()}
     ${renderQupSlabs(qupData, true)}`;
   icons();
   loadAchievers();
@@ -4216,8 +4528,18 @@ function openQueueCard() {
   const templates = templateList();
   const isFollow = l.lead_type === 'Follow-up';
   const full = leads.find((x) => x.id === l.id) || l;
+  queueDocked = false;
+  queueOpenedAt = Date.now();
   openModal(`
-    <div class="p-5">
+    <div class="queue-dock items-center gap-3 p-3">
+      <div class="min-w-0 flex-1">
+        <div class="page-kicker">ACTIVE CALL · FEEDBACK PENDING</div>
+        <div class="font-extrabold truncate">${esc(l.name || 'Lead')}</div>
+        <div class="text-xs text-slate-500">Call timer <b data-call-clock class="tabular text-ink">${callClockText()}</b></div>
+      </div>
+      <button type="button" onclick="returnToFeedback()" class="btn-primary text-sm shrink-0">Return to Feedback</button>
+    </div>
+    <div class="queue-full p-5">
       <div id="queue-task-lock"></div>
       ${workTimersHtml(true)}
       <div class="flex items-center justify-between mb-3">
@@ -4236,6 +4558,7 @@ function openQueueCard() {
       </div>
       <div class="mt-3 flex flex-wrap gap-2">
         <a href="tel:${esc(l.phone)}" onclick="markActive(true)" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-white px-4 py-2.5 text-sm font-semibold"><i data-lucide="phone" class="w-4 h-4"></i> Click-to-Call</a>
+        <button type="button" onclick="openPremiumFromCall()" class="btn-primary text-sm"><i data-lucide="calculator" class="w-4 h-4"></i> Open Premium Calculator</button>
         ${templates.map((t) => `<button onclick="openTemplate(${l.id}, '${esc(String(t.id))}')" class="rounded-xl bg-[#128C7E] text-white px-3 py-2 text-xs font-semibold">${esc(t.title || t.label)}</button>`).join('')}
       </div>
       <div class="mt-4 grid gap-2">
@@ -4262,6 +4585,7 @@ function openQueueCard() {
           <button onclick="leaveQueue()" class="btn-ghost text-sm">Back to dashboard</button>
         </div>
       </div>
+    </div>
     </div>`);
   queueOpen = true;
   paintWorkBanner(true);
@@ -4479,7 +4803,10 @@ Object.assign(window, {
   snoozeFollowUpReminder, dismissFollowUpReminder, completeFollowUpReminder, openFollowUpLead,
   openRescheduleReminder, saveRescheduleReminder, saveReminderPrefs,
   runHealthEstimate, importHealthRateBatch,
-  continueToQueue, leaveQueue, loadTeamWork, confirmTaskOverride, saveTaskOverride
+  continueToQueue, leaveQueue, loadTeamWork, confirmTaskOverride, saveTaskOverride,
+  openPremiumFromCall, returnToFeedback,
+  findDuplicateLeads, confirmRemoveDuplicateLeads, removeDuplicateLeads,
+  toggleBulkUpdateExisting, downloadSkippedDuplicates
 });
 
 function renderHealthEstimator(main) {

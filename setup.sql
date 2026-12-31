@@ -2,6 +2,7 @@ create table profiles(id uuid primary key references auth.users on delete cascad
   username text, role text not null default 'caller' check(role in('admin','caller')), active boolean not null default false,
   reminder_sound boolean not null default true, reminder_browser_notify boolean not null default false);
 create table leads(id bigint generated always as identity primary key, name text, phone text not null unique,
+  phone_normalized text,
   place text, product text, assigned_to uuid references profiles on delete set null, status text not null default 'New',
   follow_up date, follow_up_time time, premium numeric default 0, remarks text, last_called timestamptz, created_at timestamptz default now(),
   reminder_dismissed_at timestamptz, snoozed_until timestamptz, reminder_acknowledged_at timestamptz, reminder_slot text,
@@ -30,7 +31,7 @@ create policy l_own on leads for select using(assigned_to=auth.uid() and is_acti
 create policy c_read on calls for select using(is_admin() or (is_active() and
   exists(select 1 from leads l where l.id=lead_id and l.assigned_to=auth.uid())));
 
--- After this file, run migration.sql (it includes work_rules.sql), which also creates the Health Insurance Quick Premium Estimator tables and health settings.
+-- After this file, run migration.sql (it includes work_rules.sql, branding_public.sql, and phone_dedupe.sql), which also creates the Health Insurance Quick Premium Estimator tables and health settings.
 
 create function log_call(p_lead bigint,p_status text,p_follow date,p_premium numeric,p_remarks text)
 returns void language plpgsql security definer set search_path=public as $$
