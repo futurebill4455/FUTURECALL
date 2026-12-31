@@ -36,6 +36,8 @@
   <script src="js/health-estimator.js?v=share2"></script>
   <script src="js/work-rules.js?v=5"></script>
   <script src="js/phone.js?v=1"></script>
+  <script src="js/call-timer.js?v=1"></script>
+  <script src="js/chat.js?v=3"></script>
   <style>
     html, body { min-height: 100%; background: #F5F7FA; }
     body { font-family: Manrope, ui-sans-serif, system-ui, sans-serif; color: #0F172A; font-variant-numeric: tabular-nums; background:
@@ -99,6 +101,45 @@
     @media (max-width: 1023px) {
       .queue-modal.is-docked { padding: 0.65rem 0.65rem calc(4.6rem + env(safe-area-inset-bottom)); }
       .queue-modal.is-docked .queue-sheet { width: 100%; }
+    }
+    .chat-fab { position: fixed; right: 1rem; bottom: calc(5.4rem + env(safe-area-inset-bottom)); z-index: 86; width: 3.4rem; height: 3.4rem; border: 0; border-radius: 999px; background: #1E5EFF; color: #fff; box-shadow: 0 10px 24px rgba(30,94,255,.28); display: inline-flex; align-items: center; justify-content: center; }
+    .chat-fab-avatar { display: inline-flex; align-items: center; justify-content: center; }
+    .chat-fab-badge { position: absolute; top: -0.2rem; right: -0.15rem; min-width: 1.15rem; height: 1.15rem; padding: 0 0.28rem; border-radius: 999px; background: #e11d48; color: #fff; font-size: 0.65rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+    .chat-drawer { position: fixed; right: 1rem; bottom: calc(9.2rem + env(safe-area-inset-bottom)); z-index: 86; width: min(24.5rem, calc(100vw - 1.5rem)); height: min(36rem, calc(100vh - 11rem)); background: #fff; border-radius: 1.15rem; box-shadow: 0 18px 40px rgba(15,23,42,.16); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #e2e8f0; }
+    .chat-head { display: flex; justify-content: space-between; gap: .75rem; padding: .9rem 1rem; background: #F5F7FA; border-bottom: 1px solid #e2e8f0; }
+    .chat-kicker { font-size: .65rem; letter-spacing: .16em; font-weight: 800; color: #1E5EFF; }
+    .chat-title { font-weight: 800; }
+    .chat-close, .chat-back { border: 0; background: transparent; color: #64748b; font-size: .8rem; font-weight: 700; }
+    .chat-list, .chat-body { flex: 1; overflow: auto; padding: .75rem; background: #fff; }
+    .chat-person { width: 100%; display: flex; align-items: center; gap: .65rem; text-align: left; border: 0; background: #F8FAFC; border-radius: .9rem; padding: .7rem .8rem; margin-bottom: .45rem; }
+    .chat-person small, .chat-meta { display: block; color: #64748b; font-size: .72rem; }
+    .chat-person em { margin-left: auto; min-width: 1.2rem; height: 1.2rem; border-radius: 999px; background: #e11d48; color: #fff; font-style: normal; font-size: .68rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+    .chat-dot { width: .55rem; height: .55rem; border-radius: 999px; background: #94a3b8; flex: none; }
+    .chat-dot.is-on { background: #10b981; }
+    .chat-bubble { max-width: 88%; margin: 0 0 .55rem; padding: .55rem .7rem; border-radius: .9rem; background: #F5F7FA; }
+    .chat-bubble.is-mine { margin-left: auto; background: #e8f0ff; }
+    .chat-compose { display: flex; gap: .45rem; padding: .7rem; border-top: 1px solid #e2e8f0; background: #fff; }
+    .chat-empty { color: #64748b; font-size: .85rem; padding: .5rem; }
+    .chat-announce { padding: .75rem .8rem .55rem; background: #F5F7FA; border-bottom: 1px solid #e2e8f0; }
+    .chat-announce-title { font-size: .78rem; font-weight: 800; color: #0f172a; margin-bottom: .45rem; }
+    .chat-toggle { display: flex; gap: .35rem; }
+    .chat-toggle button { flex: 1; border: 1px solid #dbe4f0; background: #fff; color: #334155; border-radius: .7rem; padding: .42rem .4rem; font-size: .68rem; font-weight: 700; }
+    .chat-toggle button.is-on { background: #1E5EFF; border-color: #1E5EFF; color: #fff; }
+    .chat-checks { max-height: 7.2rem; overflow: auto; margin-top: .5rem; display: grid; gap: .28rem; }
+    .chat-check { display: flex; align-items: center; gap: .45rem; background: #fff; border: 1px solid #e2e8f0; border-radius: .65rem; padding: .35rem .5rem; font-size: .78rem; }
+    .chat-hint { margin: .45rem 0 0; color: #64748b; font-size: .72rem; }
+    .chat-history-label { margin: .55rem 0 .35rem; font-size: .68rem; font-weight: 800; letter-spacing: .08em; color: #64748b; }
+    .chat-mini-history { max-height: 8.5rem; overflow: auto; }
+    .chat-tag { font-size: .62rem; font-weight: 800; letter-spacing: .03em; }
+    .chat-tag.is-broadcast { color: #1E5EFF; }
+    .chat-tag.is-direct { color: #0f766e; }
+    .call-timer-bar { position: fixed; left: 50%; transform: translateX(-50%); top: .7rem; z-index: 84; display: flex; align-items: center; gap: .9rem; background: #1E5EFF; color: #fff; border-radius: 999px; padding: .45rem .9rem; box-shadow: 0 10px 24px rgba(30,94,255,.28); }
+    .call-timer-copy { display: flex; align-items: baseline; gap: .45rem; font-size: .78rem; }
+    .call-timer-kicker { font-size: .62rem; letter-spacing: .14em; font-weight: 800; opacity: .85; }
+    .call-timer-clock { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 1rem; }
+    @media (min-width: 1024px) {
+      .chat-fab { bottom: 1.25rem; }
+      .chat-drawer { bottom: 5.1rem; }
     }
     .tab-chip { flex-shrink: 0; border-radius: 999px; padding: 0.4rem 0.85rem; font-size: 0.875rem; font-weight: 600; }
     .tab-chip-on { background: #1E5EFF; color: #fff; }
@@ -463,6 +504,8 @@
   <div id="idle-banner" class="hidden fixed z-[85] inset-x-0 top-0"></div>
   <div id="reminder-stack" class="reminder-stack" aria-live="polite"></div>
   <div id="modal-root"></div>
+  <div id="call-timer-bar" class="hidden"></div>
+  <div id="chat-root"></div>
   <div id="root"></div>
 
 <script>
@@ -471,15 +514,17 @@ const URL_ = 'https://texrnecxxuiidwybjtng.supabase.co';
 const KEY = 'sb_publishable_TPqsm6Hi4gHMrd3-UWO1BA_NbGk_pyn'; // publishable key only; never the secret key
 const db = supabase.createClient(URL_, KEY);
 
-const STATUS = ['New','No Answer','Busy','Connected','Interested','Follow Up','Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call'];
+const STATUS = ['New','No Answer','Busy','Switched Off','Connected','Interested','Follow Up','Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call'];
 const CALL_OUTCOMES = [
   ['Connected', 'Connected'],
-  ['No Answer', 'Not Attending'],
-  ['Interested', 'Interested'],
-  ['Follow Up', 'Follow-up'],
+  ['No Answer', 'Missed / Not Attending'],
+  ['Busy', 'Busy'],
+  ['Switched Off', 'Switched Off'],
+  ['Follow Up', 'Callback'],
   ['Closed - Sold', 'Converted'],
   ['Closed - Not Interested', 'Not Interested']
 ];
+const MISSED_STATUSES = new Set(['No Answer', 'Busy', 'Switched Off']);
 const CLOSED = new Set(['Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call']);
 const TABS = ['Today','New','Follow Up','Upcoming','Closed','All'];
 const PAGE = 50;
@@ -496,6 +541,7 @@ const BADGE = {
   'New': 'bg-blue-50 text-blue-700 ring-blue-200',
   'No Answer': 'bg-rose-50 text-rose-700 ring-rose-200',
   Busy: 'bg-slate-100 text-slate-700 ring-slate-200',
+  'Switched Off': 'bg-slate-100 text-slate-700 ring-slate-200',
   Connected: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
   'Interested': 'bg-blue-50 text-blue-700 ring-blue-200',
   'Follow Up': 'bg-amber-50 text-amber-800 ring-amber-200',
@@ -625,6 +671,9 @@ let presenceTimer = null;
 let workClockTimer = null;
 let onBreak = false;
 let historyQuery = '';
+let historyDate = '';
+let historyCaller = '';
+let historyStatus = '';
 let reminderTimer = null;
 let reminderPollTimer = null;
 let reminderChannel = null;
@@ -1026,6 +1075,7 @@ function showLoginError(message) {
 function loginView(errorText) {
   stopTrackers();
   stopLoginQuotes();
+  if (window.ChatWidget) ChatWidget.stop();
   me = null;
   const remembered = localStorage.getItem(REMEMBER_KEY) || '';
   const playEntrance = !errorText;
@@ -1283,6 +1333,8 @@ async function start(existingSession) {
   startTrackers();
   await markLoginAttendance();
   await load();
+  if (window.ChatWidget) ChatWidget.start();
+  if (window.CallTimer) CallTimer.paintCallTimerBar();
 }
 
 function navItems() {
@@ -1293,6 +1345,7 @@ function navItems() {
       ['users', 'Users', 'users'],
       ['attendance', 'Attendance', 'calendar-check'],
       ['team', 'Team', 'trophy'],
+      ['history', 'Call History', 'phone-call'],
       ['reports', 'Reports', 'bar-chart-3'],
       ['qvp', 'QVP', 'target'],
       ['settings', 'Settings', 'settings'],
@@ -1367,7 +1420,11 @@ function companyLabel() {
   return /work\s*flow/i.test(name) ? 'Future Shield' : name;
 }
 function statusLabel(status) {
-  return status === 'No Answer' ? 'Not Connected' : (status || '—');
+  if (status === 'No Answer') return 'Missed / Not Attending';
+  if (status === 'Follow Up') return 'Callback';
+  if (status === 'Closed - Sold') return 'Converted';
+  if (status === 'Closed - Not Interested') return 'Not Interested';
+  return status || '—';
 }
 function isNotConnected(l) { return l?.status === 'No Answer'; }
 function isSelfAdded(l) {
@@ -1434,7 +1491,7 @@ function excelLeadTable(rows, opts = {}) {
           <td>${esc(l.follow_up || '—')}</td>
           <td>${esc(l.remarks || '—')}</td>
           <td>${esc(l.assigned_to ? userName(l.assigned_to) : 'Unassigned')}</td>
-          <td><span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${BADGE[l.status] || BADGE.New}">${esc(statusLabel(l.status))}</span></td>
+          <td><span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${BADGE[l.status] || BADGE.New}">${esc(statusLabel(l.status))}</span>${attemptBadgesHtml(l.id) ? `<div class="mt-1 flex flex-wrap gap-1">${attemptBadgesHtml(l.id)}</div>` : ''}</td>
           <td class="excel-col-lock font-semibold">${esc(l.owner_lock_code || '—')}</td>
           ${actions ? `<td class="whitespace-nowrap" onclick="event.stopPropagation()">${opts.actionHtml ? opts.actionHtml(l) : ''}</td>` : ''}
         </tr>`).join('') || `<tr><td colspan="12" class="text-slate-500">No leads match this view.</td></tr>`}
@@ -1610,6 +1667,8 @@ function renderShell() {
   paintWorkBanner(true);
   renderMain();
   syncQueueDock();
+  if (window.CallTimer) CallTimer.paintCallTimerBar();
+  if (window.ChatWidget) ChatWidget.render();
 }
 function toggleSidebar() { sidebarOpen = !sidebarOpen; renderShell(); }
 function setView(next) {
@@ -1623,9 +1682,34 @@ function setView(next) {
   syncQueueDock();
 }
 function callClockText() {
-  if (!queueOpenedAt) return '0:00';
+  if (window.CallTimer && CallTimer.activeCallTimer()) return CallTimer.formatCallDuration(CallTimer.callElapsedSeconds());
+  if (!queueOpenedAt) return '00:00';
   const s = Math.max(0, Math.floor((Date.now() - queueOpenedAt) / 1000));
-  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}
+function leadAttemptStats(leadId) {
+  const rows = (callRows || []).filter((c) => Number(c.lead_id) === Number(leadId));
+  const missed = rows.filter((c) => MISSED_STATUSES.has(c.status)).length;
+  return { total: rows.length, missed };
+}
+function attemptBadgesHtml(leadId) {
+  const stats = leadAttemptStats(leadId);
+  if (!stats.total) return '';
+  return `<span class="inline-flex rounded-full bg-slate-100 text-slate-700 px-2 py-0.5 text-[11px] font-semibold">Total Attempts: ${stats.total}</span>
+    <span class="inline-flex rounded-full bg-rose-50 text-rose-700 px-2 py-0.5 text-[11px] font-semibold">Missed: ${stats.missed} time${stats.missed === 1 ? '' : 's'}</span>`;
+}
+function formatCallClock(seconds) {
+  return window.CallTimer ? CallTimer.formatCallDuration(seconds) : '00:00';
+}
+async function logCallRpc(args) {
+  const timing = window.CallTimer ? CallTimer.callDurationPayload(args.p_lead) : {};
+  let res = await db.rpc('log_call', { ...args, ...timing });
+  if (res.error && /p_call_started_at|p_duration_seconds|schema cache|Could not find/i.test(res.error.message)) {
+    const { p_call_started_at, p_call_ended_at, p_duration_seconds, ...rest } = { ...args, ...timing };
+    res = await db.rpc('log_call', rest);
+  }
+  if (!res.error && window.CallTimer) CallTimer.stopCallTimer(args.p_lead);
+  return res;
 }
 function syncQueueDock() {
   const modal = modalRoot.querySelector('.queue-modal');
@@ -1800,7 +1884,7 @@ function renderMain(skel) {
   if (view === 'qvp' || view === 'qup') return renderQup(main);
   if (view === 'premium') return renderHealthEstimator(main);
   if (view === 'dashboard' && me.role !== 'admin') return renderCallerDashboard(main);
-  if (view === 'history' && me.role !== 'admin') {
+  if (view === 'history') {
     if (!callsHydrated) {
       main.innerHTML = `<div class="panel p-4"><div class="skeleton h-4 w-40 rounded mb-3"></div><div class="skeleton h-24 w-full rounded"></div></div>`;
       hydrateSecondary().then(() => { if (me && view === 'history' && main.isConnected) renderCallHistory(main); });
@@ -1941,7 +2025,7 @@ function renderList() {
     actionHtml: (l) => {
       const mine = l.assigned_to === me.id;
       const canDial = mine && l.status !== 'Do Not Call';
-      return `${canDial ? `<a href="tel:${esc(l.phone)}" class="text-emerald-700 font-semibold mr-2">Call</a>` : ''}
+      return `${canDial ? `<a href="tel:${esc(l.phone)}" onclick="startCallTimer(${l.id})" class="text-emerald-700 font-semibold mr-2">Call</a>` : ''}
         ${canDial ? `<button onclick="toggleExpand(${l.id})" class="text-brand font-semibold mr-2">${expanded.has(l.id) ? 'Hide' : 'Log'}</button>` : ''}
         <button onclick="toggleHistory(${l.id})" class="text-slate-600 font-semibold">History</button>`;
     }
@@ -1967,13 +2051,14 @@ function cardHtml(l) {
             <h3 class="font-semibold truncate">${esc(l.name || '(no name)')}</h3>
             <span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${BADGE[l.status] || BADGE.New}">${esc(l.status)}</span>
             ${overdue(l) ? '<span class="inline-flex rounded-full bg-rose-600 text-white px-2 py-0.5 text-[11px] font-semibold">Overdue</span>' : ''}
+            ${attemptBadgesHtml(l.id)}
           </div>
           <p class="mt-1 text-sm text-slate-600">${[l.phone, l.place, l.product, l.follow_up ? 'Follow-up ' + l.follow_up : '', me.role === 'admin' ? userName(l.assigned_to) : ''].filter(Boolean).map(esc).join(' · ')}</p>
           ${l.remarks ? `<p class="mt-2 text-sm text-slate-500">${esc(l.remarks)}</p>` : ''}
         </div>
       </div>
       <div class="mt-3 flex flex-wrap gap-2">
-        ${canDial ? `<a href="tel:${esc(l.phone)}" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-700 text-white px-4 py-2.5 text-sm font-semibold min-w-[7.5rem]"><i data-lucide="phone" class="w-4 h-4"></i> Call</a>` : ''}
+        ${canDial ? `<a href="tel:${esc(l.phone)}" onclick="startCallTimer(${l.id})" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-700 text-white px-4 py-2.5 text-sm font-semibold min-w-[7.5rem]"><i data-lucide="phone" class="w-4 h-4"></i> Call</a>` : ''}
         ${canDial ? `<a href="${waLink(l, templateList()[0]?.body || WA_TEMPLATES[0].text)}" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#128C7E] text-white px-4 py-2.5 text-sm font-semibold min-w-[7.5rem]"><i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp</a>` : ''}
         ${canDial ? `<select onchange="openTemplate(${l.id}, this.value); this.selectedIndex=0" class="field w-auto"><option value="">Template</option>${templateList().map((t) => `<option value="${esc(t.id)}">${esc(t.title || t.label)}</option>`).join('')}</select>` : ''}
         ${canDial ? `<button onclick="quickStatus(${l.id}, 'No Answer')" class="btn-ghost text-sm">No Answer</button>` : ''}
@@ -2013,7 +2098,8 @@ function openTemplate(id, tplId) {
 function updateForm(l) {
   return `
     <div class="mt-3 rounded-xl bg-slate-50 p-3 grid gap-2">
-      <select id="st-${l.id}" class="field">${STATUS.map((s) => `<option ${s === l.status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+      <select id="st-${l.id}" class="field">${CALL_OUTCOMES.map(([value, label]) => `<option value="${esc(value)}" ${value === l.status ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>
+      ${window.CallTimer && CallTimer.activeCallTimer() && Number(CallTimer.activeCallTimer().leadId) === Number(l.id) ? `<div class="text-sm font-semibold text-brand">Call timer <span data-call-clock>${callClockText()}</span></div>` : ''}
       <input id="fu-${l.id}" type="date" value="${esc(l.follow_up || '')}" class="field">
       <input id="ft-${l.id}" type="time" value="${esc(hhmm(l.follow_up_time) || '')}" class="field">
       <div class="flex flex-wrap gap-2">
@@ -2023,7 +2109,7 @@ function updateForm(l) {
       </div>
       <input id="pr-${l.id}" type="number" min="0" value="${esc(l.premium || '')}" placeholder="Premium ₹" class="field">
       <textarea id="rm-${l.id}" rows="2" placeholder="What did the customer say?" class="field">${esc(l.remarks || '')}</textarea>
-      <button id="sv-${l.id}" onclick="saveCall(${l.id})" class="btn-primary text-sm">Save call</button>
+      <button id="sv-${l.id}" onclick="saveCall(${l.id})" class="btn-primary text-sm">Submit Feedback</button>
     </div>`;
 }
 function historyHtml(id) {
@@ -2033,7 +2119,7 @@ function historyHtml(id) {
   return `<div class="mt-3 rounded-xl bg-slate-50 p-3 space-y-2">${rows.map((x) => `
     <div class="text-sm border-b border-slate-200 last:border-0 pb-2 last:pb-0">
       <div class="font-medium">${esc(new Date(x.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))} · ${esc(userName(x.caller))}</div>
-      <div class="text-slate-600">${esc(x.status)}${x.remarks ? ' — ' + esc(x.remarks) : ''}</div>
+      <div class="text-slate-600">${esc(statusLabel(x.status))} · ${esc(formatCallClock(x.duration_seconds || 0))}${x.remarks ? ' — ' + esc(x.remarks) : ''}</div>
     </div>`).join('')}</div>`;
 }
 function toggleSelect(id, on) { if (on) selected.add(id); else selected.delete(id); renderBulk(); }
@@ -2100,7 +2186,7 @@ async function saveCall(id, preset) {
   const btn = $('sv-' + id);
   if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
   try {
-    ok(await db.rpc('log_call', { p_lead: id, p_status: status, p_follow: follow || null, p_premium: premium, p_remarks: remarks, p_follow_time: followTime || null }));
+    ok(await logCallRpc({ p_lead: id, p_status: status, p_follow: follow || null, p_premium: premium, p_remarks: remarks, p_follow_time: followTime || null }));
     toast('Call saved', 'success');
     expanded.delete(id);
     if (await afterCallLogged()) return;
@@ -3594,6 +3680,7 @@ function syncPresencePills() {
 function paintClocks() {
   paintWorkTimers();
   document.querySelectorAll('[data-call-clock]').forEach((el) => { el.textContent = callClockText(); });
+  if (window.CallTimer) CallTimer.tickCallTimer();
   const breakTimer = $('break-timer');
   if (breakTimer) breakTimer.textContent = formatDuration(breakSecondsNow());
   const breakRemain = $('break-remaining');
@@ -3686,7 +3773,7 @@ function reminderCardHtml(l) {
       <div>Scheduled ${esc(l.follow_up)} ${esc(hhmm(l.follow_up_time) || defaultFollowUpTime())} IST</div>
     </div>
     <div class="reminder-actions">
-      <a href="tel:${esc(l.phone)}" onclick="openFollowUpLead(${l.id})" class="btn-primary text-sm">Call / Open Lead</a>
+      <a href="tel:${esc(l.phone)}" onclick="openFollowUpLead(${l.id}); startCallTimer(${l.id})" class="btn-primary text-sm">Call / Open Lead</a>
       <button onclick="snoozeFollowUpReminder(${l.id}, 5)" class="btn-ghost text-sm">5m</button>
       <button onclick="snoozeFollowUpReminder(${l.id}, 15)" class="btn-ghost text-sm">15m</button>
       <button onclick="snoozeFollowUpReminder(${l.id}, 30)" class="btn-ghost text-sm">30m</button>
@@ -4555,9 +4642,11 @@ function openQueueCard() {
         <div><b>Lead Type:</b> ${esc(l.lead_type || 'Fresh')}</div>
         ${isFollow && full.follow_up ? `<div><b>Follow-up:</b> ${esc(full.follow_up)} ${esc(hhmm(full.follow_up_time) || defaultFollowUpTime())} IST</div>` : ''}
         ${full.remarks ? `<div class="break-words"><b>Last note:</b> ${esc(full.remarks)}</div>` : ''}
+        <div class="flex flex-wrap gap-2 pt-1">${attemptBadgesHtml(l.id)}</div>
+        <div><b>Call timer:</b> <span data-call-clock class="tabular font-semibold">${callClockText()}</span></div>
       </div>
       <div class="mt-3 flex flex-wrap gap-2">
-        <a href="tel:${esc(l.phone)}" onclick="markActive(true)" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-white px-4 py-2.5 text-sm font-semibold"><i data-lucide="phone" class="w-4 h-4"></i> Click-to-Call</a>
+        <a href="tel:${esc(l.phone)}" onclick="markActive(true); startCallTimer(${l.id})" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-white px-4 py-2.5 text-sm font-semibold"><i data-lucide="phone" class="w-4 h-4"></i> Click-to-Call</a>
         <button type="button" onclick="openPremiumFromCall()" class="btn-primary text-sm"><i data-lucide="calculator" class="w-4 h-4"></i> Open Premium Calculator</button>
         ${templates.map((t) => `<button onclick="openTemplate(${l.id}, '${esc(String(t.id))}')" class="rounded-xl bg-[#128C7E] text-white px-3 py-2 text-xs font-semibold">${esc(t.title || t.label)}</button>`).join('')}
       </div>
@@ -4578,7 +4667,7 @@ function openQueueCard() {
           <textarea id="q-note" rows="3" class="field mt-1" placeholder="What did the customer say?" oninput="syncQueueForm()"></textarea>
         </label>
         <input id="q-premium" type="number" min="0" placeholder="Premium ₹ if converted" class="field">
-        <button id="q-save" onclick="saveQueueFeedback()" class="btn-primary" disabled>Save & Next</button>
+        <button id="q-save" onclick="saveQueueFeedback()" class="btn-primary" disabled>Submit Feedback</button>
         <p class="text-xs text-slate-500">Feedback is required before you can move to the next lead.</p>
         <div class="grid grid-cols-2 gap-2">
           <button onclick="toggleBreak()" class="btn-ghost text-sm">Go to Break</button>
@@ -4620,7 +4709,7 @@ async function saveQueueFeedback() {
   savingCall = true;
   syncQueueForm();
   try {
-    ok(await db.rpc('log_call', { p_lead: l.id, p_status: status, p_follow: follow, p_premium: premium, p_remarks: remarks, p_follow_time: follow ? followTime : null }));
+    ok(await logCallRpc({ p_lead: l.id, p_status: status, p_follow: follow, p_premium: premium, p_remarks: remarks, p_follow_time: follow ? followTime : null }));
     const at = nowDate().toISOString();
     callRows.unshift({ lead_id: l.id, caller: me.id, status, remarks, at });
     const idx = leads.findIndex((x) => x.id === l.id);
@@ -4639,22 +4728,39 @@ async function saveQueueFeedback() {
 }
 function renderCallHistory(main) {
   const needle = historyQuery.trim().toLowerCase();
-  const rows = callRows.filter((c) => c.caller === me.id).filter((c) => {
+  const rows = callRows.filter((c) => me.role === 'admin' || c.caller === me.id).filter((c) => {
+    if (historyCaller && c.caller !== historyCaller) return false;
+    if (historyDate && istParts(new Date(c.at)).date !== historyDate) return false;
+    if (historyStatus === 'connected' && c.status !== 'Connected' && c.status !== 'Closed - Sold' && c.status !== 'Interested') return false;
+    if (historyStatus === 'missed' && !MISSED_STATUSES.has(c.status)) return false;
     if (!needle) return true;
     const lead = leads.find((l) => l.id === c.lead_id);
-    return [lead?.name, lead?.phone, c.status, c.remarks].join(' ').toLowerCase().includes(needle);
+    return [lead?.name, lead?.phone, c.status, c.remarks, userName(c.caller)].join(' ').toLowerCase().includes(needle);
   });
   main.innerHTML = `
-    <div class="mb-4"><div class="page-kicker">HISTORY</div><h2 class="page-title">My Call History</h2></div>
-    <input id="history-search" value="${esc(historyQuery)}" class="field mb-3" placeholder="Search name, phone, status, or note">
+    <div class="mb-4"><div class="page-kicker">HISTORY</div><h2 class="page-title">${me.role === 'admin' ? 'Call History' : 'My Call History'}</h2></div>
+    <div class="panel p-3 mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <input id="history-search" value="${esc(historyQuery)}" class="field" placeholder="Search name, phone, status, or note">
+      <input id="history-date" type="date" value="${esc(historyDate)}" class="field">
+      ${me.role === 'admin' ? `<select id="history-caller" class="field"><option value="">All callers</option>${callers().map((u) => `<option value="${esc(u.id)}" ${historyCaller === u.id ? 'selected' : ''}>${esc(displayName(u))}</option>`).join('')}</select>` : ''}
+      <select id="history-status" class="field">
+        <option value="">All statuses</option>
+        <option value="connected" ${historyStatus === 'connected' ? 'selected' : ''}>Connected</option>
+        <option value="missed" ${historyStatus === 'missed' ? 'selected' : ''}>Missed / Not Attending</option>
+      </select>
+    </div>
     <div class="panel table-wrap">
-      <table class="data-table"><thead><tr><th>When</th><th>Lead</th><th>Phone</th><th>Status</th><th>Note</th></tr></thead>
+      <table class="data-table"><thead><tr><th>Customer</th><th>Phone</th><th>Status</th><th>Duration</th><th>Attempts</th><th>Remark</th><th>Caller</th><th>Date/Time</th></tr></thead>
       <tbody>${rows.map((c) => {
         const lead = leads.find((l) => l.id === c.lead_id) || {};
-        return `<tr><td>${esc(new Date(c.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</td><td>${esc(lead.name || '—')}</td><td>${esc(lead.phone || '—')}</td><td>${esc(c.status)}</td><td>${esc(c.remarks || '—')}</td></tr>`;
-      }).join('') || '<tr><td colspan="5" class="text-slate-500">No calls logged yet.</td></tr>'}</tbody></table>
+        const stats = leadAttemptStats(c.lead_id);
+        return `<tr><td>${esc(lead.name || '—')}</td><td>${esc(lead.phone || '—')}</td><td>${esc(statusLabel(c.status))}</td><td class="tabular">${esc(formatCallClock(c.duration_seconds || 0))}</td><td><span class="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold">Total ${stats.total}</span> <span class="inline-flex rounded-full bg-rose-50 text-rose-700 px-2 py-0.5 text-[11px] font-semibold">Missed ${stats.missed}</span></td><td>${esc(c.remarks || c.remark || '—')}</td><td>${esc(userName(c.caller))}</td><td>${esc(new Date(c.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</td></tr>`;
+      }).join('') || '<tr><td colspan="8" class="text-slate-500">No calls logged yet.</td></tr>'}</tbody></table>
     </div>`;
   $('history-search').oninput = () => { historyQuery = $('history-search').value; keepFocus('history-search', () => renderCallHistory(main)); };
+  $('history-date').onchange = () => { historyDate = $('history-date').value; renderCallHistory(main); };
+  if ($('history-caller')) $('history-caller').onchange = () => { historyCaller = $('history-caller').value; renderCallHistory(main); };
+  $('history-status').onchange = () => { historyStatus = $('history-status').value; renderCallHistory(main); };
 }
 function renderProfile(main) {
   main.innerHTML = `
@@ -4769,6 +4875,8 @@ function resetSessionState() {
   closeModal();
   resetWorkState();
   if (window.HealthEstimator) HealthEstimator.reset();
+  if (window.ChatWidget) ChatWidget.stop();
+  if (window.CallTimer) CallTimer.clearCallTimer();
   loginMarked = false; freshLogin = false; loading = false; savingCall = false; settingsLoaded = false;
   leads = []; users = []; callRows = []; attendance = []; activity = []; managerAlerts = []; waTemplates = [];
   queueRows = []; queueIndex = 0; reportRows = []; achieverRows = [];
@@ -4776,6 +4884,7 @@ function resetSessionState() {
   historyCache = {}; excelFilters = {};
   tab = 'Today'; leadView = 'all'; reportPeriod = 'Today'; visibleCount = PAGE;
   q = statusFilter = productFilter = callerFilter = excelQuery = teamDrillId = historyQuery = '';
+  historyDate = historyCaller = historyStatus = '';
   poolQ = poolPlace = poolProduct = poolDate = poolFresh = assignedCaller = assignedStatus = assignedDate = '';
   assignFrom = assignTo = assignUser = userQuery = userStatus = userRole = reportFrom = reportTo = reportUser = qupUser = '';
   qupYear = qupQuarter = 0; qupData = null;
@@ -4806,7 +4915,7 @@ Object.assign(window, {
   continueToQueue, leaveQueue, loadTeamWork, confirmTaskOverride, saveTaskOverride,
   openPremiumFromCall, returnToFeedback,
   findDuplicateLeads, confirmRemoveDuplicateLeads, removeDuplicateLeads,
-  toggleBulkUpdateExisting, downloadSkippedDuplicates
+  toggleBulkUpdateExisting, downloadSkippedDuplicates, startCallTimer
 });
 
 function renderHealthEstimator(main) {

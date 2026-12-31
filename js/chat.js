@@ -1,0 +1,353 @@
+// Floating internal chat for telecallers and managers.
+(function (root) {
+  const state = {
+    open: false,
+    view: 'thread',
+    peerId: '',
+    sendMode: 'broadcast',
+    selectedIds: [],
+    draft: '',
+    messages: [],
+    reads: new Set(),
+    directory: [],
+    unread: 0,
+    channel: null,
+    beat: null,
+    ready: false
+  };
+
+  function host() {
+    let el = document.getElementById('chat-root');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'chat-root';
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+  function isManagerUser() {
+    return typeof isManager === 'function' ? isManager() : ['admin', 'manager'].includes(String((typeof me !== 'undefined' && me?.role) || '').toLowerCase());
+  }
+  function escHtml(value) {
+    return typeof esc === 'function' ? esc(value) : String(value || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+  function preview(text) {
+    const s = String(text || '').replace(/\s+/g, ' ').trim();
+    return s.length > 72 ? s.slice(0, 69) + '…' : s;
+  }
+  function when(iso) {
+    if (!iso) return '';
+    return new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' });
+  }
+  function nameOf(id) {
+    if (typeof userName === 'function') return userName(id);
+    const row = state.directory.find((x) => x.id === id);
+    return row?.name || 'User';
+  }
+  function kindLabel(row) {
+    return row?.is_broadcast ? '[Broadcast]' : '[Direct]';
+  }
+  function visibleToMe(row) {
+    if (!row || typeof me === 'undefined' || !me) return false;
+    if (isManagerUser()) return true;
+    if (row.sender_id === me.id || row.receiver_id === me.id) return true;
+    return !!(row.is_broadcast && (row.receiver_id == null || row.receiver_id === me.id));
+  }
+  function isUnread(row) {
+    if (!row || typeof me === 'undefined' || !me || row.sender_id === me.id) return false;
+    if (row.is_broadcast && row.receiver_id == null) return !state.reads.has(row.id);
+    return row.receiver_id === me.id && !row.is_read;
+  }
+  function recountUnread() {
+    state.unread = state.messages.filter((m) => visibleToMe(m) && isUnread(m)).length;
+  }
+  function captureDraft() {
+    const input = document.getElementById('chat-input');
+    if (input) state.draft = input.value;
+  }
+  async function loadDirectory() {
+    if (typeof db === 'undefined' || typeof me === 'undefined' || !me) return;
+    const res = await db.rpc('chat_directory');
+    if (res.error) {
+      state.directory = (typeof users !== 'undefined' ? users : []).filter((u) => u.active && (isManagerUser() ? u.role === 'caller' : ['admin', 'manager'].includes(u.role))).map((u) => ({
+        id: u.id, name: typeof displayName === 'function' ? displayName(u) : (u.full_name || u.username), role: u.role, online: false, unread: 0
+      }));
+      return;
+    }
+    state.directory = res.data || [];
+  }
+  async function loadMessages() {
+    if (typeof db === 'undefined' || typeof me === 'undefined' || !me) return;
+    const res = await db.from('messages').select().order('created_at', { ascending: true }).limit(400);
+    state.messages = res.error ? [] : (res.data || []).filter(visibleToMe);
+    const reads = await db.from('message_reads').select('message_id').eq('user_id', me.id);
+    state.reads = new Set((reads.error ? [] : (reads.data || [])).map((r) => r.message_id));
+    recountUnread();
+  }
+  function threadMessages() {
+    if (typeof me === 'undefined' || !me) return [];
+    if (isManagerUser() && state.peerId) {
+      return state.messages.filter((m) =>
+        !m.is_broadcast && (
+          (m.sender_id === me.id && m.receiver_id === state.peerId) ||
+          (m.sender_id === state.peerId && m.receiver_id === me.id)
+        )
+      );
+    }
+    const seen = new Set();
+    return state.messages.filter((m) => {
+      if (!(m.sender_id === me.id || m.receiver_id === me.id || (m.is_broadcast && (m.receiver_id == null || m.receiver_id === me.id)))) return false;
+      if (m.sender_id === me.id && !m.is_broadcast) {
+        const key = [m.message, String(m.created_at || '').slice(0, 19)].join('|');
+        if (seen.has(key)) return false;
+        seen.add(key);
+      }
+      return true;
+    });
+  }
+  function announceHistory() {
+    return state.messages.filter((m) => m.sender_id === me.id);
+  }
+  function bubbleHtml(m) {
+    const mine = m.sender_id === me.id;
+    const readLabel = mine
+      ? (m.is_broadcast && m.receiver_id == null ? ' · Sent' : (m.is_read ? ' · Read' : ' · Sent'))
+      : (isUnread(m) ? ' · Unread' : ' · Read');
+    const target = mine && !m.is_broadcast && m.receiver_id ? ' → ' + escHtml(nameOf(m.receiver_id)) : '';
+    return `<article class="chat-bubble ${mine ? 'is-mine' : ''}">
+      <div class="chat-meta"><span class="chat-tag ${m.is_broadcast ? 'is-broadcast' : 'is-direct'}">${kindLabel(m)}</span> ${mine ? 'You' : escHtml(nameOf(m.sender_id))}${target} · ${when(m.created_at)}${readLabel}</div>
+      <div>${escHtml(m.message)}</div>
+    </article>`;
+  }
+  function announcePanelHtml() {
+    const selected = state.sendMode === 'selected';
+    return `<div class="chat-announce">
+      <div class="chat-announce-title">Send Message / Announcement</div>
+      <div class="chat-toggle" role="tablist" aria-label="Recipient selector">
+        <button type="button" class="${state.sendMode === 'broadcast' ? 'is-on' : ''}" onclick="ChatWidget.setMode('broadcast')">All Callers (Broadcast)</button>
+        <button type="button" class="${selected ? 'is-on' : ''}" onclick="ChatWidget.setMode('selected')">Individual / Selected Callers</button>
+      </div>
+      ${selected ? `<div class="chat-checks">${state.directory.map((p) => `
+        <label class="chat-check">
+          <input type="checkbox" ${state.selectedIds.includes(p.id) ? 'checked' : ''} onchange="ChatWidget.toggleSelect('${p.id}')">
+          <span>${escHtml(p.name)}</span>
+        </label>`).join('') || '<p class="chat-empty">No active telecallers.</p>'}</div>` : '<p class="chat-hint">This announcement pops up for every telecaller.</p>'}
+    </div>`;
+  }
+  function render() {
+    captureDraft();
+    const box = host();
+    if (typeof me === 'undefined' || !me) {
+      box.innerHTML = '';
+      return;
+    }
+    const unread = state.unread;
+    const manager = isManagerUser();
+    const thread = threadMessages();
+    const peer = state.directory.find((x) => x.id === state.peerId);
+    const listView = manager && state.view === 'list';
+    const title = manager
+      ? (state.view === 'thread' && peer ? peer.name : 'Team messages')
+      : 'Message Admin';
+    box.innerHTML = `
+      <button type="button" class="chat-fab" onclick="ChatWidget.toggle()" aria-label="Open chat">
+        <span class="chat-fab-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="10" rx="3"/><path d="M12 8V5"/><circle cx="12" cy="4.2" r="1"/><circle cx="9" cy="13" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="13" r="1" fill="currentColor" stroke="none"/><path d="M9 16.2h6"/><path d="M5 12H3.5"/><path d="M20.5 12H19"/></svg></span>
+        ${unread ? `<span class="chat-fab-badge">${unread > 99 ? '99+' : unread}</span>` : ''}
+      </button>
+      ${state.open ? `<section class="chat-drawer" role="dialog" aria-label="Internal chat">
+        <header class="chat-head">
+          <div>
+            <div class="chat-kicker">INTERNAL CHAT</div>
+            <div class="chat-title">${escHtml(title)}</div>
+          </div>
+          <button type="button" class="chat-close" onclick="ChatWidget.toggle()">Close</button>
+        </header>
+        ${listView ? `${announcePanelHtml()}
+        <div class="chat-list">
+          ${state.directory.map((p) => `<button type="button" class="chat-person" onclick="ChatWidget.openPeer('${p.id}')">
+            <span class="chat-dot ${p.online ? 'is-on' : ''}"></span>
+            <span><b>${escHtml(p.name)}</b><small>${p.online ? 'Online' : 'Offline'}</small></span>
+            ${p.unread ? `<em>${p.unread}</em>` : ''}
+          </button>`).join('') || '<p class="chat-empty">No active telecallers.</p>'}
+          <div class="chat-history-label">Sent history</div>
+          <div class="chat-mini-history">${announceHistory().slice(-8).map(bubbleHtml).join('') || '<p class="chat-empty">No announcements yet.</p>'}</div>
+        </div>
+        <form class="chat-compose" onsubmit="ChatWidget.send(event)">
+          <input id="chat-input" class="field" maxlength="2000" placeholder="${state.sendMode === 'broadcast' ? 'Announcement for every caller' : 'Message for selected callers'}" autocomplete="off" value="${escHtml(state.draft)}">
+          <button class="btn-primary text-sm" type="submit">Send</button>
+        </form>` : `<div class="chat-body" id="chat-body">
+          ${manager ? `<button type="button" class="chat-back" onclick="ChatWidget.showList()">Back to callers</button>` : ''}
+          ${thread.map(bubbleHtml).join('') || '<p class="chat-empty">No messages yet.</p>'}
+        </div>
+        <form class="chat-compose" onsubmit="ChatWidget.send(event)">
+          <input id="chat-input" class="field" maxlength="2000" placeholder="Type a message" autocomplete="off" value="${escHtml(state.draft)}">
+          <button class="btn-primary text-sm" type="submit">Send</button>
+        </form>`}
+      </section>` : ''}`;
+    const body = document.getElementById('chat-body');
+    if (body) body.scrollTop = body.scrollHeight;
+  }
+  async function markOpenRead() {
+    if (typeof db === 'undefined' || typeof me === 'undefined' || !me || !state.open) return;
+    if (isManagerUser() && state.view === 'list') return;
+    const sender = isManagerUser() && state.peerId ? state.peerId : null;
+    await db.rpc('mark_chat_read', { p_sender: sender });
+    state.messages.forEach((m) => {
+      if (m.receiver_id === me.id && (!sender || m.sender_id === sender)) m.is_read = true;
+    });
+    if (!sender) {
+      state.messages.forEach((m) => {
+        if (m.is_broadcast && m.receiver_id == null && m.sender_id !== me.id) state.reads.add(m.id);
+      });
+    }
+    recountUnread();
+    state.directory.forEach((p) => {
+      if (!sender || p.id === sender) p.unread = state.messages.filter((m) => m.receiver_id === me.id && m.sender_id === p.id && !m.is_read && !m.is_broadcast).length;
+    });
+  }
+  async function refresh() {
+    await Promise.all([loadDirectory(), loadMessages()]);
+    if (state.open) await markOpenRead();
+    render();
+  }
+  function forMe(row) {
+    if (!row || typeof me === 'undefined' || !me || row.sender_id === me.id) return false;
+    if (row.receiver_id === me.id) return true;
+    return !isManagerUser() && !!row.is_broadcast && (row.receiver_id == null || row.receiver_id === me.id);
+  }
+  function notifyIncoming(row) {
+    if (!forMe(row)) return;
+    if (typeof unlockReminderAudio === 'function') unlockReminderAudio();
+    if (typeof beep === 'function') beep(740, 0.05, 0.16);
+    if (typeof toast === 'function') toast(nameOf(row.sender_id) + ': ' + preview(row.message), 'info');
+    state.open = true;
+    if (isManagerUser()) {
+      state.view = 'thread';
+      state.peerId = row.sender_id;
+    } else {
+      state.view = 'thread';
+    }
+    render();
+    markOpenRead().then(render);
+  }
+  function subscribe() {
+    if (typeof db === 'undefined' || typeof me === 'undefined' || !me) return;
+    if (state.channel) db.removeChannel(state.channel);
+    state.channel = db
+      .channel('crm-messages-' + me.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, async (payload) => {
+        const row = payload.new || payload.old;
+        if (!row) return;
+        if (payload.new && !visibleToMe(payload.new) && payload.eventType !== 'DELETE') return;
+        const idx = state.messages.findIndex((m) => m.id === row.id);
+        if (payload.eventType === 'DELETE') {
+          if (idx >= 0) state.messages.splice(idx, 1);
+        } else if (idx >= 0) state.messages[idx] = { ...state.messages[idx], ...payload.new };
+        else if (payload.new) state.messages.push(payload.new);
+        recountUnread();
+        if (payload.eventType === 'INSERT') notifyIncoming(payload.new);
+        else render();
+        loadDirectory().then(render);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'message_reads' }, async (payload) => {
+        const row = payload.new;
+        if (row && row.user_id === me.id) state.reads.add(row.message_id);
+        recountUnread();
+        render();
+      })
+      .subscribe();
+  }
+  async function start() {
+    if (typeof me === 'undefined' || !me || typeof db === 'undefined') return;
+    state.ready = true;
+    await db.rpc('touch_chat_presence');
+    await refresh();
+    subscribe();
+    if (state.beat) clearInterval(state.beat);
+    state.beat = setInterval(() => {
+      if (typeof me === 'undefined' || !me) return;
+      db.rpc('touch_chat_presence');
+      loadDirectory().then(render);
+    }, 30000);
+  }
+  function stop() {
+    state.open = false;
+    state.messages = [];
+    state.reads = new Set();
+    state.directory = [];
+    state.unread = 0;
+    state.peerId = '';
+    state.view = 'thread';
+    state.sendMode = 'broadcast';
+    state.selectedIds = [];
+    state.draft = '';
+    if (state.beat) clearInterval(state.beat);
+    state.beat = null;
+    if (state.channel && typeof db !== 'undefined') db.removeChannel(state.channel);
+    state.channel = null;
+    render();
+  }
+  async function toggle() {
+    state.open = !state.open;
+    if (state.open) {
+      if (isManagerUser() && !state.peerId) state.view = 'list';
+      await refresh();
+    } else render();
+  }
+  function showList() {
+    state.view = 'list';
+    state.peerId = '';
+    state.draft = '';
+    render();
+  }
+  async function openPeer(id) {
+    state.peerId = id;
+    state.view = 'thread';
+    state.draft = '';
+    await markOpenRead();
+    render();
+  }
+  function setMode(mode) {
+    state.sendMode = mode === 'selected' ? 'selected' : 'broadcast';
+    render();
+  }
+  function toggleSelect(id) {
+    if (state.selectedIds.includes(id)) state.selectedIds = state.selectedIds.filter((x) => x !== id);
+    else state.selectedIds = state.selectedIds.concat(id);
+    render();
+  }
+  async function send(ev) {
+    ev.preventDefault();
+    captureDraft();
+    const text = String(state.draft || '').trim();
+    if (!text) return;
+    const manager = isManagerUser();
+    const payload = { p_message: text, p_receiver: null, p_broadcast: false, p_receivers: null };
+    if (manager && state.view === 'list') {
+      if (state.sendMode === 'broadcast') payload.p_broadcast = true;
+      else {
+        if (!state.selectedIds.length) {
+          if (typeof toast === 'function') toast('Select at least one telecaller', 'error');
+          return;
+        }
+        payload.p_receivers = state.selectedIds;
+        if (state.selectedIds.length === 1) payload.p_receiver = state.selectedIds[0];
+      }
+    } else if (manager && state.view === 'thread') {
+      if (!state.peerId) {
+        if (typeof toast === 'function') toast('Choose a telecaller first', 'error');
+        return;
+      }
+      payload.p_receiver = state.peerId;
+    }
+    const res = await db.rpc('send_chat_message', payload);
+    if (res.error) {
+      if (typeof toast === 'function') toast(res.error.message + ' Run chat_calls.sql in Supabase, then try again.', 'error');
+      return;
+    }
+    state.draft = '';
+    await refresh();
+  }
+
+  root.ChatWidget = { start, stop, toggle, render, showList, openPeer, setMode, toggleSelect, send, refresh };
+})(window);
