@@ -40,7 +40,7 @@
   <script src="js/chat.js?v=8"></script>
   <script src="js/break-lock.js?v=4"></script>
   <script src="js/strike-logout.js?v=5"></script>
-  <link rel="stylesheet" href="css/break-lock.css?v=7">
+  <link rel="stylesheet" href="css/break-lock.css?v=8">
   <link rel="stylesheet" href="css/strike-logout.css?v=2">
   <style>
     html, body { min-height: 100%; background: #F5F7FA; }
@@ -399,16 +399,56 @@
       .page-title { font-size: 1.35rem; }
     }
     @media (max-width: 480px) {
-      .app-topbar { min-height: 50px; }
-      .app-topbar-inner, header .px-3 { padding: 0.375rem 0.65rem; }
-      .app-header-mobile { gap: 0.35rem; min-height: 38px; }
-      .mobile-header-brand { gap: 0.4rem; }
-      .app-header-mobile .brand-mark { width: 32px; height: 32px; }
-      .mobile-header-name { font-size: 0.86rem; }
-      .mobile-header-actions { gap: 0.28rem; flex-shrink: 0; white-space: nowrap; }
-      .mobile-alert-pill { min-width: 28px; min-height: 28px; height: 28px; padding: 0 0.38rem; font-size: 0.58rem; }
-      .app-header-mobile .chat-launch, .mobile-profile-btn { min-width: 32px; min-height: 32px; width: 32px; height: 32px; padding: 0; }
-      .mobile-profile-btn .avatar { width: 32px; height: 32px; font-size: 0.62rem; }
+      body, #root, #app-shell { padding-top: 0; margin-top: 0; }
+      .app-topbar {
+        min-height: 0;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: 0;
+      }
+      header.app-topbar .app-topbar-inner,
+      .app-topbar-inner,
+      header .px-3 {
+        padding: 8px 12px !important;
+        display: flex;
+        align-items: center;
+      }
+      .app-header-mobile {
+        display: flex !important;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-height: 0;
+        width: 100%;
+      }
+      .mobile-header-brand { min-width: 0; flex: 1; gap: 8px; align-items: center; }
+      .app-header-mobile .brand-mark { width: 30px; height: 30px; }
+      .mobile-header-name { font-size: 14.5px; line-height: 1.15; }
+      .mobile-header-sub { margin-top: 0; font-size: 11px; line-height: 1.15; }
+      .mobile-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
+      .mobile-alert-pill {
+        min-width: 0;
+        min-height: 0;
+        height: auto;
+        padding: 3px 8px;
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .app-header-mobile .chat-launch,
+      .mobile-profile-btn {
+        min-width: 30px;
+        min-height: 30px;
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border-radius: 999px;
+      }
+      .mobile-profile-btn .avatar { width: 30px; height: 30px; font-size: 0.62rem; }
       main#main { padding-left: 0.7rem; padding-right: 0.7rem; padding-top: 0.9rem; }
       .panel, .kpi-card { border-radius: 1rem; }
       .kpi-card { padding: 0.8rem; }
