@@ -154,6 +154,7 @@ body.is-on-break .safe-bottom { padding-bottom: calc(8.2rem + env(safe-area-inse
 }
 @media (max-width: 767px) {
   .chat-launch { min-width: 44px; min-height: 44px; padding: 0.4rem; }
+  .app-header-mobile .chat-launch { flex-shrink: 0; }
   .chat-drawer {
     top: 4.4rem;
     right: 0.65rem;

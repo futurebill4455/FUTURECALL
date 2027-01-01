@@ -40,7 +40,7 @@
   <script src="js/chat.js?v=7"></script>
   <script src="js/break-lock.js?v=2"></script>
   <script src="js/strike-logout.js?v=5"></script>
-  <link rel="stylesheet" href="css/break-lock.css?v=3">
+  <link rel="stylesheet" href="css/break-lock.css?v=4">
   <link rel="stylesheet" href="css/strike-logout.css?v=2">
   <style>
     html, body { min-height: 100%; background: #F5F7FA; }
@@ -334,16 +334,22 @@
       .login-toggle { margin-bottom: 0.75rem; }
       .thought-bubble, .secret-note { max-width: calc(100% - 1rem); font-size: 0.68rem; }
       .app-header-wide { display: none !important; }
-      .app-header-mobile { display: flex !important; align-items: center; gap: 0.65rem; min-height: 3.25rem; }
+      .app-header-mobile { display: flex !important; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 3.25rem; white-space: nowrap; }
+      .mobile-header-brand { display: flex; align-items: center; gap: 0.5rem; min-width: 0; flex: 1 1 auto; }
       .app-header-mobile .brand-mark { width: 2.35rem; height: 2.35rem; flex-shrink: 0; }
-      .app-header-mobile .chat-launch { flex-shrink: 0; }
+      .mobile-header-actions { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; white-space: nowrap; }
+      .app-header-mobile .chat-launch { flex-shrink: 0; min-width: 44px; min-height: 44px; padding: 0.4rem; }
       .mobile-header-copy { min-width: 0; flex: 1; }
       .mobile-header-name { font-size: 0.92rem; font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .mobile-header-sub { margin-top: 0.1rem; font-size: 0.68rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .mobile-alert-pill { flex-shrink: 0; min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; padding: 0 0.7rem; font-size: 0.7rem; font-weight: 800; background: #eef2f7; color: #475569; }
+      .mobile-alert-pill { flex-shrink: 0; min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; padding: 0 0.7rem; font-size: 0.7rem; font-weight: 800; background: #eef2f7; color: #475569; white-space: nowrap; }
       .mobile-alert-pill.is-warn { background: #fff7ed; color: #c2410c; }
       .mobile-alert-pill.is-hot { background: #fff1f2; color: #be123c; }
-      .mobile-profile-btn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; }
+      .mobile-profile-btn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; flex-shrink: 0; }
+      .history-card { border: 1px solid #e2e8f0; border-radius: 1rem; background: #fff; padding: 0.85rem 0.9rem; }
+      .history-card + .history-card { margin-top: 0.55rem; }
+      .mobile-nav-btn { min-width: 0; }
+      .mobile-nav-label { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 0.1rem; }
       .idle-banner-inner { display: flex; flex-direction: column; align-items: stretch; gap: 0.65rem; }
       .idle-banner-resume { margin-left: 0 !important; min-height: 44px; width: 100%; border: 0; border-radius: 0.8rem; background: rgba(255,255,255,.16); color: #fff; font-weight: 800; text-decoration: none; }
       .manager-alert-card { overflow: hidden; }
@@ -366,6 +372,24 @@
       .data-table th:first-child { background: #F8FAFC; }
       nav.lg\:hidden button { min-height: 44px; padding-top: 0.45rem; padding-bottom: 0.45rem; }
       .page-title { font-size: 1.35rem; }
+    }
+    @media (max-width: 480px) {
+      header .px-3 { padding-left: 0.65rem; padding-right: 0.65rem; }
+      .app-header-mobile { gap: 0.4rem; }
+      .mobile-header-brand { gap: 0.4rem; }
+      .mobile-header-name { font-size: 0.86rem; }
+      .mobile-alert-pill { min-width: 40px; min-height: 40px; padding: 0 0.45rem; font-size: 0.62rem; }
+      .app-header-mobile .chat-launch, .mobile-profile-btn { min-width: 40px; min-height: 40px; }
+      main#main { padding-left: 0.7rem; padding-right: 0.7rem; padding-top: 0.9rem; }
+      .panel, .kpi-card { border-radius: 1rem; }
+      .kpi-card { padding: 0.8rem; }
+      .page-title { font-size: 1.22rem; }
+      .queue-sheet { max-width: 100%; }
+      .signout-card { padding: 0.95rem 0.9rem 1.05rem; }
+      .signout-tile { padding: 0.55rem 0.58rem; }
+      nav.lg\:hidden { padding-bottom: env(safe-area-inset-bottom); }
+      nav.lg\:hidden button { min-height: 52px; font-size: 0.55rem; padding-top: 0.35rem; padding-bottom: 0.4rem; }
+      .mobile-nav-label { white-space: normal; overflow: visible; text-overflow: unset; line-height: 1.05; }
     }
     #hq-form label { min-width: 0; }
     #hq-form select { text-overflow: ellipsis; }
@@ -1708,14 +1732,18 @@ function renderShell() {
               </div>
             </div>
             <div class="app-header-mobile">
-              ${brandMarkHtml('h-10 w-10')}
-              ${typeof chatLaunchHtml === 'function' ? chatLaunchHtml('') : ''}
-              <div class="mobile-header-copy">
-                <div class="mobile-header-name">${esc(companyLabel())}</div>
-                <div class="mobile-header-sub">${esc(pageTitle())}</div>
+              <div class="mobile-header-brand">
+                ${brandMarkHtml('h-10 w-10')}
+                <div class="mobile-header-copy">
+                  <div class="mobile-header-name">${esc(companyLabel())}</div>
+                  <div class="mobile-header-sub">${esc(pageTitle())}</div>
+                </div>
               </div>
-              <span id="mobile-alert-pill" data-strike-pill class="mobile-alert-pill${alertN >= 3 || (me.role === 'admin' && alertN) ? ' is-hot' : alertN ? ' is-warn' : ''}">${esc(mobileAlertLabel())}</span>
-              <button onclick="setView('profile')" class="mobile-profile-btn" title="Profile and password">${avatarHtml(me)}</button>
+              <div class="mobile-header-actions">
+                <span id="mobile-alert-pill" data-strike-pill class="mobile-alert-pill${alertN >= 3 || (me.role === 'admin' && alertN) ? ' is-hot' : alertN ? ' is-warn' : ''}">${esc(mobileAlertLabel())}</span>
+                ${typeof chatLaunchHtml === 'function' ? chatLaunchHtml('') : ''}
+                <button onclick="setView('profile')" class="mobile-profile-btn" title="Profile and password">${avatarHtml(me)}</button>
+              </div>
             </div>
           </div>
         </header>
@@ -1726,7 +1754,7 @@ function renderShell() {
       </div>
     </div>
     <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur grid" style="grid-template-columns: repeat(${mobileItems.length}, minmax(0,1fr))">
-      ${mobileItems.map(([id, label, icon]) => `<button onclick="${id === 'logout' ? 'logout()' : id === 'chat' ? 'openAppChat()' : `setView('${id}')`}" class="py-2.5 text-[10px] font-medium ${view === id ? 'text-brand' : 'text-slate-500'}"><i data-lucide="${icon}" class="w-4 h-4 mx-auto mb-0.5"></i>${label.replace('My ', '')}</button>`).join('')}
+      ${mobileItems.map(([id, label, icon]) => `<button onclick="${id === 'logout' ? 'logout()' : id === 'chat' ? 'openAppChat()' : `setView('${id}')`}" class="mobile-nav-btn py-2.5 text-[10px] font-medium ${view === id ? 'text-brand' : 'text-slate-500'}"><i data-lucide="${icon}" class="w-4 h-4 mx-auto mb-0.5"></i><span class="mobile-nav-label">${label.replace('My ', '')}</span></button>`).join('')}
     </nav>`;
   icons();
   paintWorkBanner(true);
@@ -4917,12 +4945,23 @@ function renderCallHistory(main) {
     if (historyStatus === 'missed' && !MISSED_STATUSES.has(c.status)) return false;
     if (!needle) return true;
     const lead = leads.find((l) => l.id === c.lead_id);
-    return [lead?.name, lead?.phone, c.status, c.remarks, userName(c.caller)].join(' ').toLowerCase().includes(needle);
+    return [lead?.name, c.status, c.remarks, userName(c.caller)].join(' ').toLowerCase().includes(needle);
   });
+  const historyCards = rows.map((c) => {
+    const lead = leads.find((l) => l.id === c.lead_id) || {};
+    const stats = leadAttemptStats(c.lead_id);
+    return `<article class="history-card">
+      <div class="font-extrabold leading-tight">${esc(lead.name || '—')}</div>
+      <div class="mt-1 text-sm text-slate-600">${esc(statusLabel(c.status))} · ${esc(formatCallClock(c.duration_seconds || 0))}</div>
+      <div class="mt-2 flex flex-wrap gap-1.5"><span class="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold">Total ${stats.total}</span><span class="inline-flex rounded-full bg-rose-50 text-rose-700 px-2 py-0.5 text-[11px] font-semibold">Missed ${stats.missed}</span></div>
+      <div class="mt-2 text-sm text-slate-600">${esc(c.remarks || c.remark || '—')}</div>
+      <div class="mt-2 text-xs text-slate-500">${esc(userName(c.caller))} · ${esc(new Date(c.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</div>
+    </article>`;
+  }).join('') || '<div class="panel p-4 text-sm text-slate-500">No calls logged yet.</div>';
   main.innerHTML = `
     <div class="mb-4"><div class="page-kicker">HISTORY</div><h2 class="page-title">${me.role === 'admin' ? 'Call History' : 'My Call History'}</h2></div>
     <div class="panel p-3 mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-      <input id="history-search" value="${esc(historyQuery)}" class="field" placeholder="Search name, phone, status, or note">
+      <input id="history-search" value="${esc(historyQuery)}" class="field" placeholder="Search name, status, or note">
       <input id="history-date" type="date" value="${esc(historyDate)}" class="field">
       ${me.role === 'admin' ? `<select id="history-caller" class="field"><option value="">All callers</option>${callers().map((u) => `<option value="${esc(u.id)}" ${historyCaller === u.id ? 'selected' : ''}>${esc(displayName(u))}</option>`).join('')}</select>` : ''}
       <select id="history-status" class="field">
@@ -4931,13 +4970,14 @@ function renderCallHistory(main) {
         <option value="missed" ${historyStatus === 'missed' ? 'selected' : ''}>Missed / Not Attending</option>
       </select>
     </div>
-    <div class="panel table-wrap">
-      <table class="data-table"><thead><tr><th>Customer</th><th>Phone</th><th>Status</th><th>Duration</th><th>Attempts</th><th>Remark</th><th>Caller</th><th>Date/Time</th></tr></thead>
+    <div class="history-card-list sm:hidden">${historyCards}</div>
+    <div class="panel table-wrap hidden sm:block">
+      <table class="data-table"><thead><tr><th>Customer</th><th>Status</th><th>Duration</th><th>Attempts</th><th>Remark</th><th>Caller</th><th>Date/Time</th></tr></thead>
       <tbody>${rows.map((c) => {
         const lead = leads.find((l) => l.id === c.lead_id) || {};
         const stats = leadAttemptStats(c.lead_id);
-        return `<tr><td>${esc(lead.name || '—')}</td><td>${esc(lead.phone || '—')}</td><td>${esc(statusLabel(c.status))}</td><td class="tabular">${esc(formatCallClock(c.duration_seconds || 0))}</td><td><span class="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold">Total ${stats.total}</span> <span class="inline-flex rounded-full bg-rose-50 text-rose-700 px-2 py-0.5 text-[11px] font-semibold">Missed ${stats.missed}</span></td><td>${esc(c.remarks || c.remark || '—')}</td><td>${esc(userName(c.caller))}</td><td>${esc(new Date(c.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</td></tr>`;
-      }).join('') || '<tr><td colspan="8" class="text-slate-500">No calls logged yet.</td></tr>'}</tbody></table>
+        return `<tr><td>${esc(lead.name || '—')}</td><td>${esc(statusLabel(c.status))}</td><td class="tabular">${esc(formatCallClock(c.duration_seconds || 0))}</td><td><span class="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold">Total ${stats.total}</span> <span class="inline-flex rounded-full bg-rose-50 text-rose-700 px-2 py-0.5 text-[11px] font-semibold">Missed ${stats.missed}</span></td><td>${esc(c.remarks || c.remark || '—')}</td><td>${esc(userName(c.caller))}</td><td>${esc(new Date(c.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</td></tr>`;
+      }).join('') || '<tr><td colspan="7" class="text-slate-500">No calls logged yet.</td></tr>'}</tbody></table>
     </div>`;
   if ($('history-search')) $('history-search').oninput = () => { historyQuery = $('history-search').value; keepFocus('history-search', () => renderCallHistory(main)); };
   if ($('history-date')) $('history-date').onchange = () => { historyDate = $('history-date').value; renderCallHistory(main); };
