@@ -206,6 +206,9 @@ body.is-on-break .safe-bottom { padding-bottom: calc(96px + env(safe-area-inset-
   .break-allow-btn, .break-resume-btn { min-height: 44px; flex-shrink: 0; }
   .break-lock-nav button { min-height: 44px; }
 }
+@media (max-width: 480px) {
+  .app-header-mobile .chat-launch { min-width: 32px; min-height: 32px; width: 32px; height: 32px; padding: 0; }
+}
 @media (min-width: 1024px) {
   .chat-drawer { top: 5.1rem; }
 }

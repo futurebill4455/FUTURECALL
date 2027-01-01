@@ -13,7 +13,8 @@
     unread: 0,
     channel: null,
     beat: null,
-    ready: false
+    ready: false,
+    isSending: false
   };
 
   function host() {
@@ -62,8 +63,28 @@
     state.unread = state.messages.filter((m) => visibleToMe(m) && isUnread(m)).length;
   }
   function captureDraft() {
+    if (state.isSending) return;
     const input = document.getElementById('chat-input');
     if (input) state.draft = input.value;
+  }
+  function sendButton() {
+    return document.getElementById('chat-send');
+  }
+  function setSending(on) {
+    state.isSending = !!on;
+    const btn = sendButton();
+    if (btn) btn.disabled = !!on;
+    const input = document.getElementById('chat-input');
+    if (input) input.disabled = !!on;
+  }
+  function clearCompose() {
+    state.draft = '';
+    const input = document.getElementById('chat-input');
+    if (!input) return;
+    input.value = '';
+    input.style.height = '';
+    if (input.tagName === 'TEXTAREA') input.style.height = 'auto';
+    try { input.focus(); } catch (e) {}
   }
   async function loadDirectory() {
     if (typeof db === 'undefined' || typeof me === 'undefined' || !me) return;
@@ -197,16 +218,16 @@
         </div>
         ${templatesHtml()}
         <form class="chat-compose" onsubmit="ChatWidget.send(event)">
-          <input id="chat-input" class="field" maxlength="2000" placeholder="${state.sendMode === 'broadcast' ? 'Announcement for every caller' : 'Message for selected callers'}" autocomplete="off" value="${escHtml(state.draft)}">
-          <button class="btn-primary text-sm" type="submit">Send</button>
+          <input id="chat-input" class="field" maxlength="2000" placeholder="${state.sendMode === 'broadcast' ? 'Announcement for every caller' : 'Message for selected callers'}" autocomplete="off" value="${escHtml(state.draft)}" ${state.isSending ? 'disabled' : ''}>
+          <button id="chat-send" class="btn-primary text-sm" type="submit" ${state.isSending ? 'disabled' : ''}>Send</button>
         </form>` : `<div class="chat-body" id="chat-body">
           ${manager ? `<button type="button" class="chat-back" onclick="ChatWidget.showList()">Back to callers</button>` : ''}
           ${thread.map(bubbleHtml).join('') || '<p class="chat-empty">No messages yet.</p>'}
         </div>
         ${templatesHtml()}
         <form class="chat-compose" onsubmit="ChatWidget.send(event)">
-          <input id="chat-input" class="field" maxlength="2000" placeholder="Type a message" autocomplete="off" value="${escHtml(state.draft)}">
-          <button class="btn-primary text-sm" type="submit">Send</button>
+          <input id="chat-input" class="field" maxlength="2000" placeholder="Type a message" autocomplete="off" value="${escHtml(state.draft)}" ${state.isSending ? 'disabled' : ''}>
+          <button id="chat-send" class="btn-primary text-sm" type="submit" ${state.isSending ? 'disabled' : ''}>Send</button>
         </form>`}
       </section>` : ''}`;
     const body = document.getElementById('chat-body');
@@ -306,6 +327,7 @@
     state.sendMode = 'broadcast';
     state.selectedIds = [];
     state.draft = '';
+    state.isSending = false;
     if (state.beat) clearInterval(state.beat);
     state.beat = null;
     if (state.channel && typeof db !== 'undefined') db.removeChannel(state.channel);
@@ -349,7 +371,7 @@
     render();
   }
   function insertTemplate(index) {
-    if (!isManagerUser()) return;
+    if (!isManagerUser() || state.isSending) return;
     const row = ADMIN_TEMPLATES[Number(index)];
     if (!row) return;
     state.draft = row.text;
@@ -364,6 +386,7 @@
   }
   async function send(ev) {
     ev.preventDefault();
+    if (state.isSending) return;
     captureDraft();
     const text = String(state.draft || '').trim();
     if (!text) return;
@@ -386,13 +409,24 @@
       }
       payload.p_receiver = state.peerId;
     }
-    const res = await db.rpc('send_chat_message', payload);
-    if (res.error) {
-      if (typeof toast === 'function') toast(res.error.message + ' Run chat_calls.sql in Supabase, then try again.', 'error');
-      return;
+    setSending(true);
+    try {
+      const res = await db.rpc('send_chat_message', payload);
+      if (res.error) {
+        if (typeof toast === 'function') toast(res.error.message + ' Run chat_calls.sql in Supabase, then try again.', 'error');
+        return;
+      }
+      clearCompose();
+      await refresh();
+      clearCompose();
+    } finally {
+      setSending(false);
+      const input = document.getElementById('chat-input');
+      if (input) {
+        input.disabled = false;
+        try { input.focus(); } catch (e) {}
+      }
     }
-    state.draft = '';
-    await refresh();
   }
 
   root.ChatWidget = { start, stop, toggle, open, isOpen, unreadCount, render, showList, openPeer, setMode, toggleSelect, insertTemplate, send, refresh };
