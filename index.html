@@ -34,21 +34,45 @@
   <script src="js/health-settings.js?v=share2"></script>
   <script src="js/health-share.js?v=share2"></script>
   <script src="js/health-estimator.js?v=share3"></script>
-  <script src="js/work-rules.js?v=8"></script>
+  <script src="js/work-rules.js?v=9"></script>
   <script src="js/phone.js?v=1"></script>
-  <script src="js/call-timer.js?v=1"></script>
+  <script src="js/call-timer.js?v=2"></script>
   <script src="js/chat.js?v=7"></script>
-  <script src="js/break-lock.js?v=2"></script>
+  <script src="js/break-lock.js?v=3"></script>
   <script src="js/strike-logout.js?v=5"></script>
-  <link rel="stylesheet" href="css/break-lock.css?v=4">
+  <link rel="stylesheet" href="css/break-lock.css?v=5">
   <link rel="stylesheet" href="css/strike-logout.css?v=2">
   <style>
     html, body { min-height: 100%; background: #F5F7FA; }
+    html { max-width: 100%; overflow-x: clip; }
+    body, #root, #app-shell { max-width: 100%; overflow: visible; }
+    .app-topbar {
+      position: -webkit-sticky;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      width: 100%;
+      background: #fff;
+      padding-top: env(safe-area-inset-top);
+    }
+    .mobile-bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      width: 100%;
+      background: #fff;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    @media (max-width: 1023px) {
+      main#main.safe-bottom { padding-bottom: calc(84px + env(safe-area-inset-bottom)) !important; }
+    }
     body { font-family: Manrope, ui-sans-serif, system-ui, sans-serif; color: #0F172A; font-variant-numeric: tabular-nums; background:
       radial-gradient(1200px 420px at 8% -10%, rgba(30,94,255,.10), transparent 55%),
       radial-gradient(900px 380px at 100% 0%, rgba(16,185,129,.08), transparent 50%),
       #F5F7FA; }
-    .safe-bottom { padding-bottom: calc(7.5rem + env(safe-area-inset-bottom)); }
+    .safe-bottom { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
     .skeleton { background: linear-gradient(90deg, #e8eef6 25%, #f8fafc 37%, #e8eef6 63%); background-size: 400% 100%; animation: shimmer 1.2s ease infinite; }
     @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
     .toast-enter { animation: toastIn .22s ease; }
@@ -314,7 +338,8 @@
     }
     .app-header-mobile { display: none; }
     @media (max-width: 767px) {
-      html, body, #root { overflow-x: hidden; max-width: 100%; }
+      html { overflow-x: clip; max-width: 100%; }
+      body, #root, #app-shell { overflow: visible; max-width: 100%; }
       input, select, textarea, .field, .premium-input { font-size: 16px !important; }
       .btn-primary, .btn-ghost, .tab-chip, .login-toggle button, .login-submit, #toggle-pass { min-height: 44px; }
       .tab-chip { padding: 0.55rem 0.95rem; }
@@ -334,8 +359,8 @@
       .login-toggle { margin-bottom: 0.75rem; }
       .thought-bubble, .secret-note { max-width: calc(100% - 1rem); font-size: 0.68rem; }
       .app-header-wide { display: none !important; }
-      .app-header-mobile { display: flex !important; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 3.25rem; white-space: nowrap; }
-      .mobile-header-brand { display: flex; align-items: center; gap: 0.5rem; min-width: 0; flex: 1 1 auto; }
+      .app-header-mobile { display: flex !important; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 3.25rem; min-width: 0; width: 100%; white-space: nowrap; }
+      .mobile-header-brand { display: flex; align-items: center; gap: 0.5rem; min-width: 0; flex: 1 1 auto; overflow: hidden; }
       .app-header-mobile .brand-mark { width: 2.35rem; height: 2.35rem; flex-shrink: 0; }
       .mobile-header-actions { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; white-space: nowrap; }
       .app-header-mobile .chat-launch { flex-shrink: 0; min-width: 44px; min-height: 44px; padding: 0.4rem; }
@@ -387,7 +412,7 @@
       .queue-sheet { max-width: 100%; }
       .signout-card { padding: 0.95rem 0.9rem 1.05rem; }
       .signout-tile { padding: 0.55rem 0.58rem; }
-      nav.lg\:hidden { padding-bottom: env(safe-area-inset-bottom); }
+      .mobile-bottom-nav { padding-bottom: env(safe-area-inset-bottom); }
       nav.lg\:hidden button { min-height: 52px; font-size: 0.55rem; padding-top: 0.35rem; padding-bottom: 0.4rem; }
       .mobile-nav-label { white-space: normal; overflow: visible; text-overflow: unset; line-height: 1.05; }
     }
@@ -813,8 +838,17 @@ function fail(error, fallback = 'Something went wrong') {
 }
 const ok = (r) => { if (r.error) fail(r.error); return r.data; };
 
+function feedbackGateActive() {
+  if (typeof isBreakLocked === 'function' && isBreakLocked()) return false;
+  if (queueOpen && document.getElementById('q-save')) return true;
+  return !!(window.CallTimer && CallTimer.feedbackPending && CallTimer.feedbackPending());
+}
 function closeModal(force) {
   if (!force && modalRoot && modalRoot.querySelector('#signout-summary')) return;
+  if (!force && feedbackGateActive() && modalRoot && modalRoot.querySelector('#q-save')) {
+    toast('Submit call feedback before leaving this lead', 'warn');
+    return;
+  }
   modalRoot.innerHTML = ''; window.__modalWide = false; queueOpen = false; queueDocked = false; document.body.classList.remove('queue-dock-open'); if (followQueueOpen) { followQueueOpen = false; setTimeout(checkFollowUpReminders, 0); }
 }
 function openModal(html, wide) {
@@ -834,7 +868,7 @@ function openModal(html, wide) {
   const queue = html.includes('id="q-save"');
   modalRoot.innerHTML = `
     <div class="fixed inset-0 z-[80] flex items-end sm:items-center justify-center ${queue ? 'queue-modal' : ''}">
-      <button class="queue-veil absolute inset-0 bg-slate-900/50" onclick="${signOutCard ? 'return false' : 'closeModal()'}" aria-label="Close"></button>
+      <button class="queue-veil absolute inset-0 bg-slate-900/50" onclick="${signOutCard || queue ? 'return false' : 'closeModal()'}" aria-label="Close"></button>
       <div class="queue-sheet relative w-full ${window.__modalWide ? '' : 'sm:max-w-lg'} max-h-[92vh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] bg-white shadow-2xl ring-1 ring-slate-200 ${window.__modalWide ? 'sm:max-w-3xl' : ''}">${html}</div>
     </div>`;
   icons();
@@ -1403,6 +1437,10 @@ async function start(existingSession) {
   await load();
   if (window.ChatWidget) ChatWidget.start();
   if (window.CallTimer) CallTimer.paintCallTimerBar();
+  if (window.CallTimer && CallTimer.hydrateCallSessionFromServer) {
+    try { await CallTimer.hydrateCallSessionFromServer(); } catch (e) {}
+  }
+  if (typeof restoreActiveCallSession === 'function') restoreActiveCallSession();
 }
 
 function navItems() {
@@ -1705,7 +1743,7 @@ function renderShell() {
         <button onclick="toggleSidebar()" class="mt-2 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-500">${sidebarOpen ? 'Collapse' : '»'}</button>
       </aside>
       <div class="flex-1 min-w-0">
-        <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <header class="app-topbar sticky top-0 z-40 w-full border-b border-slate-200 bg-white">
           <div class="px-3 sm:px-5 py-3">
             <div class="app-header-wide flex items-center gap-3">
               <div class="min-w-0 flex-1">
@@ -1753,7 +1791,7 @@ function renderShell() {
         <main id="main" class="px-3 sm:px-5 py-5 safe-bottom lg:pb-8"></main>
       </div>
     </div>
-    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur grid" style="grid-template-columns: repeat(${mobileItems.length}, minmax(0,1fr))">
+    <nav class="mobile-bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 bg-white grid" style="grid-template-columns: repeat(${mobileItems.length}, minmax(0,1fr))">
       ${mobileItems.map(([id, label, icon]) => `<button onclick="${id === 'logout' ? 'logout()' : id === 'chat' ? 'openAppChat()' : `setView('${id}')`}" class="mobile-nav-btn py-2.5 text-[10px] font-medium ${view === id ? 'text-brand' : 'text-slate-500'}"><i data-lucide="${icon}" class="w-4 h-4 mx-auto mb-0.5"></i><span class="mobile-nav-label">${label.replace('My ', '')}</span></button>`).join('')}
     </nav>`;
   icons();
@@ -1767,12 +1805,16 @@ function renderShell() {
   if (window.ChatWidget) ChatWidget.render();
 }
 function toggleSidebar() { sidebarOpen = !sidebarOpen; renderShell(); }
-function setView(next) {
+function setView(next, opts) {
   if (!me) return;
   const raw = next === 'qup' ? 'qvp' : next;
   const target = typeof guardBreakView === 'function' ? guardBreakView(raw) : raw;
   if (typeof isBreakLocked === 'function' && isBreakLocked() && raw !== target && raw !== 'chat') {
     renderShell();
+    return;
+  }
+  if (!(opts && opts.allowDuringCall) && typeof feedbackGateActive === 'function' && feedbackGateActive()) {
+    toast('Submit call feedback before switching tabs', 'warn');
     return;
   }
   const allowed = navItems().map((i) => i[0]).filter((id) => id !== 'chat');
@@ -1827,7 +1869,7 @@ function openPremiumFromCall() {
   if (typeof breakBlocked === 'function' && breakBlocked()) return;
   if (!queueOpen || !document.getElementById('q-save')) return setView('premium');
   queueDocked = true;
-  setView('premium');
+  setView('premium', { allowDuringCall: true });
 }
 function returnToFeedback() {
   if (!queueOpen || !document.getElementById('q-save')) return;
@@ -1971,6 +2013,7 @@ async function load() {
   if (isCaller() && workStarted() && workState.idle_paused_at && !idleOpen && !onBreak) paintIdle(mobileAlertCount(), inWorkingHours());
   if (typeof syncBreakModeFromPresence === 'function') syncBreakModeFromPresence();
   checkFollowUpReminders();
+  if (typeof restoreActiveCallSession === 'function') restoreActiveCallSession();
   hydrateSecondary();
 }
 
@@ -2305,6 +2348,7 @@ async function saveCall(id, preset) {
     ok(await logCallRpc({ p_lead: id, p_status: status, p_follow: follow || null, p_premium: premium, p_remarks: remarks, p_follow_time: followTime || null }));
     toast('Call saved', 'success');
     expanded.delete(id);
+    if (window.CallTimer && CallTimer.completeActiveCallSession) CallTimer.completeActiveCallSession(id);
     if (await afterCallLogged()) return;
     await load();
   } catch (e) {
@@ -3844,7 +3888,7 @@ async function resumeWorking() {
     }
     idleBanner.classList.add('hidden');
     idleBanner.innerHTML = '';
-    closeModal();
+    closeModal(true);
     lastActivitySave = 0;
     if (typeof armStrikeTimer === 'function') armStrikeTimer();
     else markActive(true);
@@ -3852,6 +3896,7 @@ async function resumeWorking() {
     renderShell();
     syncMobileAlertPill();
     checkFollowUpReminders();
+    if (typeof restoreActiveCallSession === 'function') restoreActiveCallSession();
   } finally {
     workBusy = false;
   }
@@ -4767,7 +4812,8 @@ async function toggleBreak() {
     applyPresence(res.data);
     onBreak = typeof res.data?.on_break === 'boolean' ? res.data.on_break : starting;
     lastActivitySave = 0;
-    closeModal();
+    if (starting && window.CallTimer && CallTimer.snapshotActiveCallSession) CallTimer.snapshotActiveCallSession();
+    closeModal(true);
     if (starting) {
       if (typeof enterBreakMode === 'function') enterBreakMode();
       toast('Break started. Active Worked Time paused.', 'warn');
@@ -4778,6 +4824,7 @@ async function toggleBreak() {
     }
     renderShell();
     checkFollowUpReminders();
+    if (!starting && typeof restoreActiveCallSession === 'function') restoreActiveCallSession();
   } finally {
     workBusy = false;
   }
@@ -4810,12 +4857,53 @@ async function refreshReminderLeadsQuiet() {
 function currentQueueLead() {
   return queueRows[queueIndex] || null;
 }
+function placeLeadInQueue(leadId) {
+  const id = Number(leadId);
+  let idx = queueRows.findIndex((l) => Number(l.id) === id);
+  if (idx >= 0) return idx;
+  const lead = (leads || []).find((l) => Number(l.id) === id);
+  if (!lead) return -1;
+  queueRows = [{ ...lead, lead_type: lead.lead_type || (lead.follow_up ? 'Follow-up' : 'Fresh') }, ...queueRows.filter((l) => Number(l.id) !== id)];
+  return 0;
+}
+function restoreActiveCallSession() {
+  if (!me || me.role !== 'caller' || loading) return false;
+  if (typeof isBreakLocked === 'function' && isBreakLocked()) return false;
+  if (idleOpen) return false;
+  if (document.getElementById('q-save')) return true;
+  const session = window.CallTimer && CallTimer.readActiveCallSession ? CallTimer.readActiveCallSession() : null;
+  if (!session || !session.activeLeadId || session.feedbackSubmitted) return false;
+  const idx = placeLeadInQueue(session.activeLeadId);
+  if (idx < 0) return false;
+  queueIndex = idx;
+  queueOpen = true;
+  if (session.callStartedAt && session.callStatus === 'in_call' && CallTimer.restoreCallTimer) CallTimer.restoreCallTimer(session);
+  openQueueCard();
+  return true;
+}
+function startCallTimer(leadId) {
+  const session = window.CallTimer && CallTimer.readActiveCallSession ? CallTimer.readActiveCallSession() : null;
+  if (session && Number(session.activeLeadId) !== Number(leadId) && typeof feedbackGateActive === 'function' && feedbackGateActive()) {
+    toast('Submit call feedback before calling another lead', 'warn');
+    return;
+  }
+  if (window.CallTimer) CallTimer.startCallTimer(leadId);
+  if (!me || me.role !== 'caller' || !leadId) return;
+  if (typeof isBreakLocked === 'function' && isBreakLocked()) return;
+  if (document.getElementById('q-save')) return;
+  const idx = placeLeadInQueue(leadId);
+  if (idx < 0) return;
+  queueIndex = idx;
+  queueOpen = true;
+  openQueueCard();
+}
 function openQueueCard() {
   if (typeof breakBlocked === 'function' && breakBlocked('Resume from your break before opening the lead queue.')) return;
   const l = currentQueueLead();
   if (!l) {
     queueOpen = false;
-    closeModal();
+    if (window.CallTimer && CallTimer.completeActiveCallSession) CallTimer.completeActiveCallSession();
+    closeModal(true);
     toast('Queue complete for now', 'success');
     load();
     return;
@@ -4825,6 +4913,10 @@ function openQueueCard() {
   const full = leads.find((x) => x.id === l.id) || l;
   queueDocked = false;
   queueOpenedAt = Date.now();
+  if (window.CallTimer && CallTimer.persistActiveCallSession) {
+    const live = CallTimer.activeCallTimer && CallTimer.activeCallTimer();
+    CallTimer.persistActiveCallSession(l.id, live && Number(live.leadId) === Number(l.id) ? 'in_call' : 'pending_feedback');
+  }
   openModal(`
     <div class="queue-dock items-center gap-3 p-3">
       <div class="min-w-0 flex-1">
@@ -4920,6 +5012,7 @@ async function saveQueueFeedback() {
   syncQueueForm();
   try {
     ok(await logCallRpc({ p_lead: l.id, p_status: status, p_follow: follow, p_premium: premium, p_remarks: remarks, p_follow_time: follow ? followTime : null }));
+    if (window.CallTimer && CallTimer.completeActiveCallSession) CallTimer.completeActiveCallSession(l.id);
     const at = nowDate().toISOString();
     callRows.unshift({ lead_id: l.id, caller: me.id, status, remarks, at });
     const idx = leads.findIndex((x) => x.id === l.id);
@@ -5090,7 +5183,7 @@ async function endSession(reason, message) {
 function resetSessionState() {
   if (typeof clearSignOutTimer === 'function') clearSignOutTimer();
   if (modalRoot) modalRoot.innerHTML = '';
-  closeModal();
+  closeModal(true);
   resetWorkState();
   if (window.HealthEstimator) HealthEstimator.reset();
   if (window.ChatWidget) ChatWidget.stop();
@@ -5132,6 +5225,7 @@ Object.assign(window, {
   openRescheduleReminder, saveRescheduleReminder, saveReminderPrefs,
   runHealthEstimate, importHealthRateBatch,
   continueToQueue, leaveQueue, loadTeamWork, confirmTaskOverride, saveTaskOverride,
+  restoreActiveCallSession, feedbackGateActive,
   confirmCallerLogout, finishCallerSignOut, unlockCallerDay,
   openPremiumFromCall, returnToFeedback,
   findDuplicateLeads, confirmRemoveDuplicateLeads, removeDuplicateLeads,

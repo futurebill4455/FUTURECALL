@@ -147,7 +147,7 @@
 }
 .break-lock-nav button.is-on { background: #1e5eff; border-color: #1e5eff; color: #fff; }
 .break-lock .btn-primary { width: 100%; margin-top: 0.85rem; }
-body.is-on-break .safe-bottom { padding-bottom: calc(8.2rem + env(safe-area-inset-bottom)); }
+body.is-on-break .safe-bottom { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 @media (min-width: 640px) {
   .break-lock { align-items: center; }
   .break-lock-card { border-radius: 1.5rem; }

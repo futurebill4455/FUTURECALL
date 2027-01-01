@@ -208,10 +208,10 @@ function enterBreakMode() {
   });
   persistActiveView();
   disarmStrikeTimer();
+  if (window.CallTimer && CallTimer.snapshotActiveCallSession) CallTimer.snapshotActiveCallSession();
   queueOpen = false;
   queueDocked = false;
-  if (typeof closeModal === 'function') closeModal();
-  if (window.CallTimer && CallTimer.clearCallTimer) CallTimer.clearCallTimer();
+  if (typeof closeModal === 'function') closeModal(true);
   breakPopupOpen = true;
   showBreakLock(true);
 }
@@ -228,6 +228,7 @@ function exitBreakMode() {
   view = resumeView;
   persistActiveView();
   armStrikeTimer();
+  if (typeof restoreActiveCallSession === 'function') restoreActiveCallSession();
 }
 function syncBreakModeFromPresence() {
   if (!isCaller()) {

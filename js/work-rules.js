@@ -426,9 +426,11 @@ function continueToQueue(firstId, skip) {
 function openQueueFromStart() {
   if (!queueRows.length) {
     queueOpen = false;
-    closeModal();
+    closeModal(true);
     toast('Work started. No leads in your queue right now.', 'info');
     renderMain();
+  } else if (typeof restoreActiveCallSession === 'function' && restoreActiveCallSession()) {
+    /* keep the in-progress lead instead of jumping to a fresh queue card */
   } else {
     queueIndex = 0;
     queueOpen = true;
@@ -437,9 +439,13 @@ function openQueueFromStart() {
   checkFollowUpReminders();
 }
 function leaveQueue() {
+  if (typeof feedbackGateActive === 'function' && feedbackGateActive()) {
+    toast('Submit call feedback before leaving this lead', 'warn');
+    return;
+  }
   queueOpen = false;
   deferredReminders.clear();
-  closeModal();
+  closeModal(true);
   renderShell();
   checkFollowUpReminders();
 }
