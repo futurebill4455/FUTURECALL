@@ -192,6 +192,7 @@ $$;
 
 drop function if exists send_chat_message(text, uuid, boolean);
 drop function if exists send_chat_message(text, uuid, boolean, uuid[]);
+drop function if exists send_chat_message(boolean, text, uuid, uuid[]);
 
 create or replace function send_chat_message(
   p_message text,

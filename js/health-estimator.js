@@ -1045,7 +1045,7 @@
   function syncForm() {
     const f = readForm();
     const fam = f.policy_type === 'Family Floater';
-    if (fam && f.adults === 1 && !f.children && !f.parents && ui.lastPolicy !== f.policy_type) { $('hq-adults').value = 2; f.adults = 2; }
+    if (fam && f.adults === 1 && !f.children && !f.parents && ui.lastPolicy !== f.policy_type && $('hq-adults')) { $('hq-adults').value = 2; f.adults = 2; }
     ui.lastPolicy = f.policy_type;
     const show = { adults: fam, children: fam, parents: fam, age2: fam && f.adults > 1, 'child-age': fam && f.children > 0, 'parent-age': fam && f.parents > 0 };
     Object.keys(show).forEach((k) => { const el = $('hq-' + k); if (el) el.closest('label').classList.toggle('hidden', !show[k]); });

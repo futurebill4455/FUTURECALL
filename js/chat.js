@@ -69,7 +69,7 @@
     if (typeof db === 'undefined' || typeof me === 'undefined' || !me) return;
     const res = await db.rpc('chat_directory');
     if (res.error) {
-      state.directory = (typeof users !== 'undefined' ? users : []).filter((u) => u.active && (isManagerUser() ? u.role === 'caller' : ['admin', 'manager'].includes(u.role))).map((u) => ({
+      state.directory = (typeof users !== 'undefined' ? users : []).filter((u) => u.active && (isManagerUser() ? u.role === 'caller' : (typeof isManagerRole === 'function' ? isManagerRole(u.role) : ['admin', 'manager'].includes(String(u.role || '').toLowerCase())))).map((u) => ({
         id: u.id, name: typeof displayName === 'function' ? displayName(u) : (u.full_name || u.username), role: u.role, online: false, unread: 0
       }));
       return;
@@ -106,9 +106,11 @@
     });
   }
   function announceHistory() {
+    if (typeof me === 'undefined' || !me) return [];
     return state.messages.filter((m) => m.sender_id === me.id);
   }
   function bubbleHtml(m) {
+    if (!m || typeof me === 'undefined' || !me) return '';
     const mine = m.sender_id === me.id;
     const readLabel = mine
       ? (m.is_broadcast && m.receiver_id == null ? ' · Sent' : (m.is_read ? ' · Read' : ' · Sent'))
@@ -118,6 +120,24 @@
       <div class="chat-meta"><span class="chat-tag ${m.is_broadcast ? 'is-broadcast' : 'is-direct'}">${kindLabel(m)}</span> ${mine ? 'You' : escHtml(nameOf(m.sender_id))}${target} · ${when(m.created_at)}${readLabel}</div>
       <div>${escHtml(m.message)}</div>
     </article>`;
+  }
+  const ADMIN_TEMPLATES = [
+    { group: 'Warnings', text: "Why haven't you started working yet? Please resume active calling immediately." },
+    { group: 'Warnings', text: 'You have received 2 strikes today. Please stay active and follow your shift schedule properly.' },
+    { group: 'Warnings', text: 'Please keep your break within the allotted time and resume work.' },
+    { group: 'Appreciation', text: 'Great job today! Keep up the consistent effort and energy.' },
+    { group: 'Appreciation', text: 'Congratulations on your closing / strong performance!' },
+    { group: 'Closing', text: "Please share today's closing update: Follow-ups scheduled | Interested leads | Closings completed." },
+    { group: 'Closing', text: 'End-of-day reminder: Please submit your pending call feedbacks and closing summary before logging out.' }
+  ];
+  function templatesHtml() {
+    if (!isManagerUser()) return '';
+    return `<div class="chat-templates">
+      <div class="chat-templates-label">QUICK TEMPLATES</div>
+      <div class="chat-template-row">
+        ${ADMIN_TEMPLATES.map((t, i) => `<button type="button" title="${escHtml(t.text)}" onclick="ChatWidget.insertTemplate(${i})">${escHtml(t.group)}: ${escHtml(t.text.length > 42 ? t.text.slice(0, 39) + '…' : t.text)}</button>`).join('')}
+      </div>
+    </div>`;
   }
   function announcePanelHtml() {
     const selected = state.sendMode === 'selected';
@@ -149,11 +169,14 @@
     const title = manager
       ? (state.view === 'thread' && peer ? peer.name : 'Team messages')
       : 'Message Admin';
+    document.querySelectorAll('[data-chat-launch]').forEach((btn) => {
+      btn.classList.toggle('is-on', !!state.open);
+    });
+    document.querySelectorAll('[data-chat-unread]').forEach((badge) => {
+      badge.textContent = unread > 99 ? '99+' : String(unread || '');
+      badge.classList.toggle('hidden', !unread);
+    });
     box.innerHTML = `
-      <button type="button" class="chat-fab" onclick="ChatWidget.toggle()" aria-label="Open chat">
-        <span class="chat-fab-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="10" rx="3"/><path d="M12 8V5"/><circle cx="12" cy="4.2" r="1"/><circle cx="9" cy="13" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="13" r="1" fill="currentColor" stroke="none"/><path d="M9 16.2h6"/><path d="M5 12H3.5"/><path d="M20.5 12H19"/></svg></span>
-        ${unread ? `<span class="chat-fab-badge">${unread > 99 ? '99+' : unread}</span>` : ''}
-      </button>
       ${state.open ? `<section class="chat-drawer" role="dialog" aria-label="Internal chat">
         <header class="chat-head">
           <div>
@@ -172,6 +195,7 @@
           <div class="chat-history-label">Sent history</div>
           <div class="chat-mini-history">${announceHistory().slice(-8).map(bubbleHtml).join('') || '<p class="chat-empty">No announcements yet.</p>'}</div>
         </div>
+        ${templatesHtml()}
         <form class="chat-compose" onsubmit="ChatWidget.send(event)">
           <input id="chat-input" class="field" maxlength="2000" placeholder="${state.sendMode === 'broadcast' ? 'Announcement for every caller' : 'Message for selected callers'}" autocomplete="off" value="${escHtml(state.draft)}">
           <button class="btn-primary text-sm" type="submit">Send</button>
@@ -179,6 +203,7 @@
           ${manager ? `<button type="button" class="chat-back" onclick="ChatWidget.showList()">Back to callers</button>` : ''}
           ${thread.map(bubbleHtml).join('') || '<p class="chat-empty">No messages yet.</p>'}
         </div>
+        ${templatesHtml()}
         <form class="chat-compose" onsubmit="ChatWidget.send(event)">
           <input id="chat-input" class="field" maxlength="2000" placeholder="Type a message" autocomplete="off" value="${escHtml(state.draft)}">
           <button class="btn-primary text-sm" type="submit">Send</button>
@@ -294,6 +319,13 @@
       await refresh();
     } else render();
   }
+  async function open() {
+    state.open = true;
+    if (isManagerUser() && !state.peerId) state.view = 'list';
+    await refresh();
+  }
+  function isOpen() { return !!state.open; }
+  function unreadCount() { return Number(state.unread) || 0; }
   function showList() {
     state.view = 'list';
     state.peerId = '';
@@ -315,6 +347,20 @@
     if (state.selectedIds.includes(id)) state.selectedIds = state.selectedIds.filter((x) => x !== id);
     else state.selectedIds = state.selectedIds.concat(id);
     render();
+  }
+  function insertTemplate(index) {
+    if (!isManagerUser()) return;
+    const row = ADMIN_TEMPLATES[Number(index)];
+    if (!row) return;
+    state.draft = row.text;
+    const current = document.getElementById('chat-input');
+    if (current) current.value = row.text;
+    render();
+    const input = document.getElementById('chat-input');
+    if (input) {
+      input.focus();
+      try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) {}
+    }
   }
   async function send(ev) {
     ev.preventDefault();
@@ -349,5 +395,5 @@
     await refresh();
   }
 
-  root.ChatWidget = { start, stop, toggle, render, showList, openPeer, setMode, toggleSelect, send, refresh };
+  root.ChatWidget = { start, stop, toggle, open, isOpen, unreadCount, render, showList, openPeer, setMode, toggleSelect, insertTemplate, send, refresh };
 })(window);

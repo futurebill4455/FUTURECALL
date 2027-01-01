@@ -9,6 +9,9 @@ const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const appJs = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
 const rulesJs = fs.readFileSync(path.join(root, 'js', 'work-rules.js'), 'utf8');
+const breakJs = fs.readFileSync(path.join(root, 'js', 'break-lock.js'), 'utf8');
+const timerJs = fs.readFileSync(path.join(root, 'js', 'call-timer.js'), 'utf8');
+const strikeJs = fs.readFileSync(path.join(root, 'js', 'strike-logout.js'), 'utf8');
 
 const DAY = '2026-12-30'; // Wednesday
 const at = (t, day = DAY) => Date.parse(day + 'T' + t + ':00+05:30');
@@ -96,7 +99,7 @@ function boot({ role, time, day = DAY, server = false, session = false, minCalls
   const ctx = {
     console, Intl, Promise, Date: FakeDate, Math, JSON, URL, crypto,
     supabase: { createClient: () => client },
-    document: { getElementById: getEl, querySelector: () => null, querySelectorAll: () => [], createElement: el, addEventListener() {}, removeEventListener() {}, documentElement: el(), visibilityState: 'visible', activeElement: null },
+    document: { getElementById: getEl, querySelector: () => null, querySelectorAll: () => [], createElement: el, addEventListener() {}, removeEventListener() {}, documentElement: el(), body: el(), visibilityState: 'visible', activeElement: null },
     localStorage: { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; }, removeItem: (k) => { delete mem[k]; } },
     setTimeout: (fn) => { return 0; }, clearTimeout() {},
     setInterval: () => ++env.intervals, clearInterval() {},
@@ -109,7 +112,7 @@ function boot({ role, time, day = DAY, server = false, session = false, minCalls
   env.loginErrors = [];
   env.modals = [];
   ctx.__env = env;
-  vm.runInContext(rulesJs + '\n' + appJs + `
+  vm.runInContext(rulesJs + '\n' + breakJs + '\n' + timerJs + '\n' + strikeJs + '\n' + appJs + `
     ;toast = (m) => __env.toasts.push(m);
     showLoginError = (m) => __env.loginErrors.push(m);
     const __lv = loginView;
@@ -198,6 +201,13 @@ const noWorkRpcs = (env) => assert.deepStrictEqual(env.rpcs.filter((r) => WORK_R
     await env.run('startWork()');
     env.run('workServer = true; clockSkew = 45000; idleCounted = true; lastWorkSync = 9; lastActivitySave = 9; lastEndCheck = 9;');
     await env.run('logout()');
+    await env.settle();
+    assert(env.signedIn());
+    assert(env.modals.some((m) => m.includes('Are you completed work')));
+    await env.run('confirmCallerLogout()');
+    await env.settle();
+    assert(env.modals.some((m) => m.includes('SIGN-OUT SUMMARY')));
+    await env.run('finishCallerSignOut()');
     await env.settle();
     assert(!env.signedIn());
     assert.strictEqual(env.run('workState'), null);

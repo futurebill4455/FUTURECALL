@@ -33,11 +33,15 @@
   <script src="js/health-plan-features.js?v=share2"></script>
   <script src="js/health-settings.js?v=share2"></script>
   <script src="js/health-share.js?v=share2"></script>
-  <script src="js/health-estimator.js?v=share2"></script>
-  <script src="js/work-rules.js?v=5"></script>
+  <script src="js/health-estimator.js?v=share3"></script>
+  <script src="js/work-rules.js?v=8"></script>
   <script src="js/phone.js?v=1"></script>
   <script src="js/call-timer.js?v=1"></script>
-  <script src="js/chat.js?v=3"></script>
+  <script src="js/chat.js?v=7"></script>
+  <script src="js/break-lock.js?v=2"></script>
+  <script src="js/strike-logout.js?v=5"></script>
+  <link rel="stylesheet" href="css/break-lock.css?v=3">
+  <link rel="stylesheet" href="css/strike-logout.css?v=2">
   <style>
     html, body { min-height: 100%; background: #F5F7FA; }
     body { font-family: Manrope, ui-sans-serif, system-ui, sans-serif; color: #0F172A; font-variant-numeric: tabular-nums; background:
@@ -88,7 +92,8 @@
     .brand-mark { width: 2.5rem; height: 2.5rem; border-radius: 0.9rem; object-fit: contain; background: #1E5EFF; color: #fff; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; }
     .brand-mark img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
     .brand-mark.has-logo { background: transparent; }
-    .login-logo { display: inline-flex; align-items: center; justify-content: center; overflow: hidden; background: transparent; flex: none; }
+    .login-logo { display: inline-flex; align-items: center; justify-content: center; overflow: hidden; background: transparent; flex: none; width: 3rem; height: 3rem; }
+    .login-logo.h-8, .login-logo.w-8 { width: 2rem; height: 2rem; }
     .login-logo img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
     .qup-donut { width: 8.5rem; height: 8.5rem; flex: none; }
     .qup-donut circle { cursor: pointer; }
@@ -102,10 +107,7 @@
       .queue-modal.is-docked { padding: 0.65rem 0.65rem calc(4.6rem + env(safe-area-inset-bottom)); }
       .queue-modal.is-docked .queue-sheet { width: 100%; }
     }
-    .chat-fab { position: fixed; right: 1rem; bottom: calc(5.4rem + env(safe-area-inset-bottom)); z-index: 86; width: 3.4rem; height: 3.4rem; border: 0; border-radius: 999px; background: #1E5EFF; color: #fff; box-shadow: 0 10px 24px rgba(30,94,255,.28); display: inline-flex; align-items: center; justify-content: center; }
-    .chat-fab-avatar { display: inline-flex; align-items: center; justify-content: center; }
-    .chat-fab-badge { position: absolute; top: -0.2rem; right: -0.15rem; min-width: 1.15rem; height: 1.15rem; padding: 0 0.28rem; border-radius: 999px; background: #e11d48; color: #fff; font-size: 0.65rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
-    .chat-drawer { position: fixed; right: 1rem; bottom: calc(9.2rem + env(safe-area-inset-bottom)); z-index: 86; width: min(24.5rem, calc(100vw - 1.5rem)); height: min(36rem, calc(100vh - 11rem)); background: #fff; border-radius: 1.15rem; box-shadow: 0 18px 40px rgba(15,23,42,.16); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #e2e8f0; }
+    .chat-drawer { position: fixed; right: 1rem; top: 4.7rem; z-index: 86; width: min(24.5rem, calc(100vw - 1.5rem)); height: min(36rem, calc(100vh - 6.4rem)); background: #fff; border-radius: 1.15rem; box-shadow: 0 18px 40px rgba(15,23,42,.16); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #e2e8f0; }
     .chat-head { display: flex; justify-content: space-between; gap: .75rem; padding: .9rem 1rem; background: #F5F7FA; border-bottom: 1px solid #e2e8f0; }
     .chat-kicker { font-size: .65rem; letter-spacing: .16em; font-weight: 800; color: #1E5EFF; }
     .chat-title { font-weight: 800; }
@@ -119,6 +121,14 @@
     .chat-bubble { max-width: 88%; margin: 0 0 .55rem; padding: .55rem .7rem; border-radius: .9rem; background: #F5F7FA; }
     .chat-bubble.is-mine { margin-left: auto; background: #e8f0ff; }
     .chat-compose { display: flex; gap: .45rem; padding: .7rem; border-top: 1px solid #e2e8f0; background: #fff; }
+    .chat-templates { padding: .55rem .7rem .15rem; background: #fff; border-top: 1px solid #e2e8f0; }
+    .chat-templates-label { font-size: .65rem; font-weight: 800; letter-spacing: .08em; color: #64748b; margin-bottom: .35rem; }
+    .chat-template-row { display: flex; flex-wrap: wrap; gap: .3rem; max-height: 5.6rem; overflow: auto; }
+    .chat-template-row button { border: 1px solid #dbe4f0; background: #f8fafc; color: #0f172a; border-radius: 999px; padding: .28rem .55rem; font-size: .65rem; font-weight: 700; }
+    .chat-template-row button:hover { background: #eff6ff; border-color: #93b4ff; color: #1e5eff; }
+    .strike-pill { display: inline-flex; align-items: center; justify-content: center; min-height: 2rem; border-radius: 999px; padding: 0.2rem 0.65rem; font-size: 0.7rem; font-weight: 800; background: #eef2f7; color: #475569; }
+    .strike-pill.is-warn { background: #fff7ed; color: #c2410c; }
+    .strike-pill.is-hot { background: #fff1f2; color: #be123c; }
     .chat-empty { color: #64748b; font-size: .85rem; padding: .5rem; }
     .chat-announce { padding: .75rem .8rem .55rem; background: #F5F7FA; border-bottom: 1px solid #e2e8f0; }
     .chat-announce-title { font-size: .78rem; font-weight: 800; color: #0f172a; margin-bottom: .45rem; }
@@ -138,8 +148,7 @@
     .call-timer-kicker { font-size: .62rem; letter-spacing: .14em; font-weight: 800; opacity: .85; }
     .call-timer-clock { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 1rem; }
     @media (min-width: 1024px) {
-      .chat-fab { bottom: 1.25rem; }
-      .chat-drawer { bottom: 5.1rem; }
+      .chat-drawer { top: 5.1rem; }
     }
     .tab-chip { flex-shrink: 0; border-radius: 999px; padding: 0.4rem 0.85rem; font-size: 0.875rem; font-weight: 600; }
     .tab-chip-on { background: #1E5EFF; color: #fff; }
@@ -327,6 +336,7 @@
       .app-header-wide { display: none !important; }
       .app-header-mobile { display: flex !important; align-items: center; gap: 0.65rem; min-height: 3.25rem; }
       .app-header-mobile .brand-mark { width: 2.35rem; height: 2.35rem; flex-shrink: 0; }
+      .app-header-mobile .chat-launch { flex-shrink: 0; }
       .mobile-header-copy { min-width: 0; flex: 1; }
       .mobile-header-name { font-size: 0.92rem; font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .mobile-header-sub { margin-top: 0.1rem; font-size: 0.68rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -504,6 +514,7 @@
   <div id="idle-banner" class="hidden fixed z-[85] inset-x-0 top-0"></div>
   <div id="reminder-stack" class="reminder-stack" aria-live="polite"></div>
   <div id="modal-root"></div>
+  <div id="break-lock" class="hidden"></div>
   <div id="call-timer-bar" class="hidden"></div>
   <div id="chat-root"></div>
   <div id="root"></div>
@@ -610,7 +621,7 @@ let assignedStatus = '';
 let assignedDate = '';
 let poolSelected = new Set();
 let rangeSplits = [];
-let bulkState = { fileName: '', headers: [], rows: [], map: { name: '', phone: '', place: '', product: '' }, summary: null, insertedIds: [], updateExisting: false, skipped: [] };
+let bulkState = { fileName: '', headers: [], rows: [], map: { name: '', phone: '', place: '', product: '' }, summary: null, insertedIds: [], updateExisting: false, skipped: [], uploadType: 'regular', pendingCampaign: null };
 let loading = false;
 let searchTimer = null;
 let configured = !URL_.includes('YOUR-PROJECT') && !KEY.includes('YOUR-ANON');
@@ -695,6 +706,30 @@ const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFract
 const digits = (p) => String(p || '').replace(/\D/g, '');
 const tenDigit = (p) => (typeof normalizePhone === 'function' ? normalizePhone(p) : (() => { const d = digits(p); return d.length === 12 && d.startsWith('91') ? d.slice(2) : d.length === 11 && d.startsWith('0') ? d.slice(1) : d; })());
 const leadPhoneKey = (l) => tenDigit(l?.phone_normalized || l?.phone);
+const isCampaignLead = (l) => !!(l && (l.is_campaign_lead || l.lead_source === 'Campaign' || Number(l.priority_level) >= 100));
+function campaignBadgeHtml(l) {
+  return isCampaignLead(l) ? '<span class="inline-flex rounded-full bg-amber-50 text-amber-800 px-2 py-0.5 text-[11px] font-semibold ring-1 ring-amber-200">Campaign / Hot</span>' : '';
+}
+function campaignLeadOf(l) {
+  if (!l) return l;
+  if (isCampaignLead(l)) return l;
+  const full = (typeof leads !== 'undefined' ? leads : []).find((x) => Number(x.id) === Number(l.id));
+  return full ? { ...l, is_campaign_lead: full.is_campaign_lead, priority_level: full.priority_level, lead_source: full.lead_source } : l;
+}
+function orderQueueRows(rows) {
+  const list = (rows || []).map(campaignLeadOf);
+  const follow = [];
+  const campaign = [];
+  const rest = [];
+  list.forEach((l) => {
+    if (l.lead_type === 'Follow-up') follow.push(l);
+    else if (isCampaignLead(l) || l.lead_type === 'Campaign') campaign.push(l);
+    else rest.push(l);
+  });
+  follow.sort((a, b) => Number(isCampaignLead(b)) - Number(isCampaignLead(a)));
+  campaign.sort((a, b) => Number(b.priority_level || 0) - Number(a.priority_level || 0) || Number(a.id) - Number(b.id));
+  return [...follow, ...campaign, ...rest];
+}
 const waNumber = (p) => { const d = tenDigit(p); return d.length === 10 ? '91' + d : digits(p); };
 const displayName = (u) => (u && (u.full_name || u.username)) || 'User';
 const userName = (id) => { const u = users.find((x) => x.id === id); if (u) return displayName(u); if (id && id === me?.id) return displayName(me); return id ? 'Former user' : 'Unassigned'; };
@@ -754,9 +789,18 @@ function fail(error, fallback = 'Something went wrong') {
 }
 const ok = (r) => { if (r.error) fail(r.error); return r.data; };
 
-function closeModal() { modalRoot.innerHTML = ''; window.__modalWide = false; queueOpen = false; queueDocked = false; document.body.classList.remove('queue-dock-open'); if (followQueueOpen) { followQueueOpen = false; setTimeout(checkFollowUpReminders, 0); } }
+function closeModal(force) {
+  if (!force && modalRoot && modalRoot.querySelector('#signout-summary')) return;
+  modalRoot.innerHTML = ''; window.__modalWide = false; queueOpen = false; queueDocked = false; document.body.classList.remove('queue-dock-open'); if (followQueueOpen) { followQueueOpen = false; setTimeout(checkFollowUpReminders, 0); }
+}
 function openModal(html, wide) {
-  if (queueOpen && document.getElementById('q-save') && !html.includes('id="q-save"') && !html.includes('Resume Working')) {
+  const logoutDialog = /id="logout-confirm"|id="signout-summary"/.test(String(html || ''));
+  const signOutCard = String(html || '').includes('id="signout-summary"');
+  if (typeof isBreakLocked === 'function' && isBreakLocked() && !String(html || '').includes('Resume Working') && !logoutDialog) {
+    breakBlocked();
+    return;
+  }
+  if (queueOpen && document.getElementById('q-save') && !html.includes('id="q-save"') && !html.includes('Resume Working') && !logoutDialog) {
     toast('Return to feedback before opening another window', 'warn');
     return;
   }
@@ -766,7 +810,7 @@ function openModal(html, wide) {
   const queue = html.includes('id="q-save"');
   modalRoot.innerHTML = `
     <div class="fixed inset-0 z-[80] flex items-end sm:items-center justify-center ${queue ? 'queue-modal' : ''}">
-      <button class="queue-veil absolute inset-0 bg-slate-900/50" onclick="closeModal()" aria-label="Close"></button>
+      <button class="queue-veil absolute inset-0 bg-slate-900/50" onclick="${signOutCard ? 'return false' : 'closeModal()'}" aria-label="Close"></button>
       <div class="queue-sheet relative w-full ${window.__modalWide ? '' : 'sm:max-w-lg'} max-h-[92vh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] bg-white shadow-2xl ring-1 ring-slate-200 ${window.__modalWide ? 'sm:max-w-3xl' : ''}">${html}</div>
     </div>`;
   icons();
@@ -1181,7 +1225,7 @@ function loginView(errorText) {
   }
   if (errorText) shakeLoginCard();
   const pass = $('login-pass');
-  $('toggle-pass').onclick = () => {
+  if ($('toggle-pass') && pass) $('toggle-pass').onclick = () => {
     const show = pass.type === 'password';
     pass.type = show ? 'text' : 'password';
     loginPassVisible = show;
@@ -1192,7 +1236,7 @@ function loginView(errorText) {
   };
   bindLoginMascot();
   startLoginQuotes();
-  $('login-form').onsubmit = async (e) => {
+  if ($('login-form')) $('login-form').onsubmit = async (e) => {
     e.preventDefault();
     const username = $('login-user').value.trim();
     const password = pass.value;
@@ -1222,7 +1266,7 @@ function loginView(errorText) {
           : 'Could not sign in. Check your username and password and try again.');
       return;
     }
-    if ($('remember-user').checked) localStorage.setItem(REMEMBER_KEY, username);
+    if ($('remember-user')?.checked) localStorage.setItem(REMEMBER_KEY, username);
     else localStorage.removeItem(REMEMBER_KEY);
     const pre = await db.from('profiles').select().eq('id', data.user.id).single();
     windowGateChecked = false;
@@ -1324,7 +1368,7 @@ async function start(existingSession) {
   }
   loginAttempt = false;
   windowGateChecked = false;
-  view = me.role === 'admin' ? 'leads' : 'dashboard';
+  view = typeof restoreActiveView === 'function' ? restoreActiveView() : (me.role === 'admin' ? 'leads' : 'dashboard');
   onBreak = false;
   attDate = todayStr();
   attMonth = todayStr().slice(0, 7);
@@ -1352,7 +1396,7 @@ function navItems() {
       ['profile', 'My Profile', 'user']
     ];
   }
-  return [
+  return typeof callerNavItems === 'function' ? callerNavItems() : [
     ['dashboard', 'My Dashboard', 'layout-dashboard'],
     ['leads', 'My Leads', 'users'],
     ['premium', 'Premium', 'calculator'],
@@ -1483,7 +1527,7 @@ function excelLeadTable(rows, opts = {}) {
         ${rows.map((l) => `<tr class="${isNotConnected(l) ? 'row-not-connected' : ''} ${isSelfAdded(l) ? 'row-self-added' : ''}" onclick="${opts.onRow ? opts.onRow + '(' + l.id + ')' : ''}">
           ${showCheck ? `<td class="excel-stick excel-col-a" onclick="event.stopPropagation()"><input type="checkbox" class="h-4 w-4" ${poolSelected.has(l.id) ? 'checked' : ''} onchange="togglePoolSelect(${l.id}, this.checked)"></td>` : ''}
           ${opts.serial ? `<td class="${serialStick} font-semibold text-brand">#${esc(l.pool_serial || '—')}</td>` : ''}
-          <td class="${nameStick} font-medium">${esc(l.name || '—')}${isSelfAdded(l) ? ' <span class="rounded-full bg-emerald-100 text-emerald-800 px-1.5 py-0.5 text-[10px] font-semibold">Self-added</span>' : ''}</td>
+          <td class="${nameStick} font-medium">${esc(l.name || '—')}${isSelfAdded(l) ? ' <span class="rounded-full bg-emerald-100 text-emerald-800 px-1.5 py-0.5 text-[10px] font-semibold">Self-added</span>' : ''}${isCampaignLead(l) ? ' ' + campaignBadgeHtml(l) : ''}</td>
           <td>${esc(l.phone)}</td>
           <td>${esc(l.place || '—')}</td>
           <td>${esc(l.product || '—')}</td>
@@ -1585,8 +1629,19 @@ function excessBreakSeconds() {
 function mobileAlertCount() {
   if (!me) return 0;
   if (me.role === 'admin') return managerAlerts.filter((a) => !a.acknowledged).length;
-  const rec = attendance.find((a) => a.user_id === me.id && a.work_date === todayStr()) || attendance.find((a) => a.work_date === todayStr());
+  const rec = attendance.find((a) => a.user_id === me.id && a.work_date === todayStr());
   return Math.max(Number(rec?.idle_strike_count ?? rec?.idle_warnings ?? 0), Number(presence.idle_strike_count || 0), idleStrike);
+}
+function strikeCountFor(userId) {
+  const rec = attendance.find((a) => a.user_id === userId && a.work_date === todayStr());
+  const counted = Math.max(Number(rec?.idle_strike_count || 0), Number(rec?.idle_warnings || 0));
+  if (me && userId === me.id) return Math.max(counted, Number(presence.idle_strike_count || 0), Number(idleStrike || 0));
+  return counted;
+}
+function strikePillHtml(id) {
+  const n = mobileAlertCount();
+  const hot = n >= 3 || (me?.role === 'admin' && n);
+  return `<span ${id ? `id="${id}"` : ''} data-strike-pill class="strike-pill${hot ? ' is-hot' : n ? ' is-warn' : ''}">${esc(mobileAlertLabel())}</span>`;
 }
 function mobileAlertLabel() {
   const n = mobileAlertCount();
@@ -1594,11 +1649,16 @@ function mobileAlertLabel() {
   return 'Strike ' + n;
 }
 function syncMobileAlertPill() {
-  const el = $('mobile-alert-pill');
-  if (!el || !me) return;
+  if (!me) return;
   const n = mobileAlertCount();
-  el.textContent = mobileAlertLabel();
-  el.className = 'mobile-alert-pill' + (n >= 3 || (me.role === 'admin' && n) ? ' is-hot' : n ? ' is-warn' : '');
+  const label = mobileAlertLabel();
+  const tone = n >= 3 || (me.role === 'admin' && n) ? ' is-hot' : n ? ' is-warn' : '';
+  document.querySelectorAll('[data-strike-pill], #mobile-alert-pill').forEach((el) => {
+    el.textContent = label;
+    el.className = (el.id === 'mobile-alert-pill' ? 'mobile-alert-pill' : 'strike-pill') + tone;
+  });
+  document.querySelectorAll('[data-strike-count]').forEach((el) => { el.textContent = String(n); });
+  if (typeof applyStrikeWarmth === 'function') applyStrikeWarmth();
 }
 function renderShell() {
   if (!me) return;
@@ -1607,14 +1667,15 @@ function renderShell() {
   const mobileItems = me.role === 'admin' ? items : [...items, ['logout', 'Logout', 'log-out']];
   const alertN = mobileAlertCount();
   root.innerHTML = `
-    <div class="min-h-screen lg:flex bg-canvas">
+    <div id="app-shell" class="min-h-screen lg:flex bg-canvas">
       <aside class="hidden lg:flex lg:flex-col ${sidebarOpen ? 'w-64' : 'w-20'} bg-white border-r border-slate-200 sticky top-0 h-screen p-3">
         <div class="flex items-center gap-3 px-2 py-3">
           ${brandMarkHtml('h-10 w-10')}
           ${sidebarOpen ? `<div><div class="text-[10px] tracking-[0.18em] text-brand font-bold">${me.role === 'admin' ? 'MANAGER PANEL' : 'TELECALLER'}</div><div class="font-extrabold text-lg leading-none">${esc(companyLabel())}</div></div>` : ''}
         </div>
         <nav class="mt-3 space-y-1 flex-1">
-          ${items.map(([id, label, icon]) => `<button onclick="setView('${id}')" class="w-full flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium ${view === id ? 'bg-blue-50 text-brand' : 'text-slate-600 hover:bg-slate-50 hover:text-ink'}"><i data-lucide="${icon}" class="w-4 h-4"></i>${sidebarOpen ? label : ''}</button>`).join('')}
+          ${typeof isBreakLocked === 'function' && isBreakLocked() ? '' : `<button type="button" data-chat-launch onclick="openAppChat()" class="w-full flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-ink"><i data-lucide="message-circle" class="w-4 h-4"></i>${sidebarOpen ? 'Chat' : ''}<span data-chat-unread class="chat-launch-badge hidden ml-auto"></span></button>`}
+          ${items.map(([id, label, icon]) => `<button onclick="${id === 'chat' ? 'openAppChat()' : `setView('${id}')`}" class="w-full flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium ${view === id ? 'bg-blue-50 text-brand' : 'text-slate-600 hover:bg-slate-50 hover:text-ink'}"><i data-lucide="${icon}" class="w-4 h-4"></i>${sidebarOpen ? label : ''}</button>`).join('')}
         </nav>
         <button onclick="logout()" class="w-full flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-rose-600 hover:bg-rose-50"><i data-lucide="log-out" class="w-4 h-4"></i>${sidebarOpen ? 'Logout' : ''}</button>
         <button onclick="toggleSidebar()" class="mt-2 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-500">${sidebarOpen ? 'Collapse' : '»'}</button>
@@ -1633,6 +1694,8 @@ function renderShell() {
                 </div>
               </div>
               <div class="flex items-center gap-2">
+                ${typeof chatLaunchHtml === 'function' ? chatLaunchHtml('Chat') : ''}
+                ${me.role === 'caller' ? strikePillHtml('strike-pill') : ''}
                 <div class="text-right hidden sm:block">
                   <div class="text-sm font-semibold leading-tight">${esc(displayName(me))}</div>
                   <div class="text-[11px] text-slate-500">${esc(me.username)}</div>
@@ -1646,38 +1709,53 @@ function renderShell() {
             </div>
             <div class="app-header-mobile">
               ${brandMarkHtml('h-10 w-10')}
+              ${typeof chatLaunchHtml === 'function' ? chatLaunchHtml('') : ''}
               <div class="mobile-header-copy">
                 <div class="mobile-header-name">${esc(companyLabel())}</div>
                 <div class="mobile-header-sub">${esc(pageTitle())}</div>
               </div>
-              <span id="mobile-alert-pill" class="mobile-alert-pill${alertN >= 3 || (me.role === 'admin' && alertN) ? ' is-hot' : alertN ? ' is-warn' : ''}">${esc(mobileAlertLabel())}</span>
+              <span id="mobile-alert-pill" data-strike-pill class="mobile-alert-pill${alertN >= 3 || (me.role === 'admin' && alertN) ? ' is-hot' : alertN ? ' is-warn' : ''}">${esc(mobileAlertLabel())}</span>
               <button onclick="setView('profile')" class="mobile-profile-btn" title="Profile and password">${avatarHtml(me)}</button>
             </div>
           </div>
         </header>
         ${me.role === 'admin' && managerAlerts.some((a) => !a.acknowledged) ? `<div class="manager-alert-card mx-3 sm:mx-5 mt-3 rounded-2xl bg-rose-600 text-white px-4 py-3 text-sm font-medium">${managerAlerts.filter((a) => !a.acknowledged).map((a) => `<div class="manager-alert-row flex flex-wrap items-center gap-2 justify-between"><div class="manager-alert-copy"><b>Manager Alert</b> · ${esc(a.title)} · ${esc(a.detail)}</div><button onclick="ackManagerAlert(${a.id})" class="manager-alert-ack rounded-xl bg-white text-rose-700 px-3 py-1.5 text-xs font-semibold">Acknowledge</button></div>`).join('')}</div>` : ''}
+        ${typeof breakBannerHtml === 'function' ? breakBannerHtml() : ''}
         <div id="work-banner"></div>
         <main id="main" class="px-3 sm:px-5 py-5 safe-bottom lg:pb-8"></main>
       </div>
     </div>
     <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur grid" style="grid-template-columns: repeat(${mobileItems.length}, minmax(0,1fr))">
-      ${mobileItems.map(([id, label, icon]) => `<button onclick="${id === 'logout' ? 'logout()' : `setView('${id}')`}" class="py-2.5 text-[10px] font-medium ${view === id ? 'text-brand' : 'text-slate-500'}"><i data-lucide="${icon}" class="w-4 h-4 mx-auto mb-0.5"></i>${label.replace('My ', '')}</button>`).join('')}
+      ${mobileItems.map(([id, label, icon]) => `<button onclick="${id === 'logout' ? 'logout()' : id === 'chat' ? 'openAppChat()' : `setView('${id}')`}" class="py-2.5 text-[10px] font-medium ${view === id ? 'text-brand' : 'text-slate-500'}"><i data-lucide="${icon}" class="w-4 h-4 mx-auto mb-0.5"></i>${label.replace('My ', '')}</button>`).join('')}
     </nav>`;
   icons();
   paintWorkBanner(true);
   renderMain();
+  if (typeof applyStrikeWarmth === 'function') applyStrikeWarmth();
   syncQueueDock();
+  if (typeof showBreakLock === 'function') showBreakLock(false);
+  if (typeof persistActiveView === 'function') persistActiveView();
   if (window.CallTimer) CallTimer.paintCallTimerBar();
   if (window.ChatWidget) ChatWidget.render();
 }
 function toggleSidebar() { sidebarOpen = !sidebarOpen; renderShell(); }
 function setView(next) {
   if (!me) return;
-  const target = next === 'qup' ? 'qvp' : next;
-  const allowed = navItems().map((i) => i[0]);
+  const raw = next === 'qup' ? 'qvp' : next;
+  const target = typeof guardBreakView === 'function' ? guardBreakView(raw) : raw;
+  if (typeof isBreakLocked === 'function' && isBreakLocked() && raw !== target && raw !== 'chat') {
+    renderShell();
+    return;
+  }
+  const allowed = navItems().map((i) => i[0]).filter((id) => id !== 'chat');
   if (!isManager() && target === 'attendance') allowed.push('attendance');
   if (queueOpen && document.getElementById('q-save')) queueDocked = true;
-  view = allowed.includes(target) ? target : allowed[0];
+  if (typeof isBreakLocked === 'function' && isBreakLocked() && !['qvp', 'profile'].includes(target)) {
+    view = 'qvp';
+  } else {
+    view = allowed.includes(target) ? target : allowed[0];
+  }
+  if (typeof persistActiveView === 'function') persistActiveView();
   renderShell();
   syncQueueDock();
 }
@@ -1718,6 +1796,7 @@ function syncQueueDock() {
   document.body.classList.toggle('queue-dock-open', docked);
 }
 function openPremiumFromCall() {
+  if (typeof breakBlocked === 'function' && breakBlocked()) return;
   if (!queueOpen || !document.getElementById('q-save')) return setView('premium');
   queueDocked = true;
   setView('premium');
@@ -1743,7 +1822,8 @@ async function hydrateSecondary() {
         fetchAll('calls', 'at').then((rows) => { if (live()) callRows = rows; }).catch(() => {}),
         db.from('wa_templates').select().order('sort_order').then((tplRes) => {
           if (live()) waTemplates = tplRes.error ? [] : (tplRes.data || []);
-        })
+        }),
+        (typeof loadStrikeHistory === 'function' ? loadStrikeHistory() : Promise.resolve()).catch(() => {})
       ];
       if (me.role === 'admin') {
         jobs.push(
@@ -1834,11 +1914,12 @@ async function load() {
     callsHydrated = false;
     if (me.role === 'caller') {
       if (!queueOpen) {
-        queueRows = queueRes?.error ? [] : (queueRes.data || []);
+        queueRows = orderQueueRows(queueRes?.error ? [] : (queueRes.data || []));
         if (queueIndex >= queueRows.length) queueIndex = 0;
       }
       attendance = attRes?.error ? [] : (attRes.data || []);
       onBreak = !!presence.on_break;
+      if (typeof syncBreakModeFromPresence === 'function') syncBreakModeFromPresence();
       if (!workServer || !workState) {
         if (workServer) { try { await fetchWorkState(); } catch (e) {} }
         else applyWorkState(localWorkPolicy(todayCalls().length));
@@ -1860,6 +1941,7 @@ async function load() {
   syncPresencePills();
   syncMobileAlertPill();
   if (isCaller() && workStarted() && workState.idle_paused_at && !idleOpen && !onBreak) paintIdle(mobileAlertCount(), inWorkingHours());
+  if (typeof syncBreakModeFromPresence === 'function') syncBreakModeFromPresence();
   checkFollowUpReminders();
   hydrateSecondary();
 }
@@ -1870,6 +1952,9 @@ function renderMain(skel) {
   if (skel || loading) {
     main.innerHTML = `<div class="grid grid-cols-2 lg:grid-cols-3 gap-3">${Array.from({ length: 6 }).map(() => `<div class="panel p-4"><div class="skeleton h-3 w-16 rounded mb-3"></div><div class="skeleton h-7 w-20 rounded"></div></div>`).join('')}</div>`;
     return;
+  }
+  if (typeof isBreakLocked === 'function' && isBreakLocked() && !['qvp', 'profile'].includes(view)) {
+    view = 'qvp';
   }
   if (view === 'users' && me.role === 'admin') return renderUsers(main);
   if ((view === 'attendance' || view === 'team') && me.role === 'admin' && !callsHydrated) {
@@ -1931,14 +2016,16 @@ function renderLeads(main) {
   renderTabs();
   if (me.role === 'admin') renderImport();
   renderList();
-  $('search').value = q;
-  $('search').oninput = () => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => { if (!$('search')) return; q = $('search').value; visibleCount = PAGE; renderList(); }, 220);
-  };
-  $('filter-status').onchange = () => { statusFilter = $('filter-status').value; visibleCount = PAGE; renderList(); };
-  $('filter-product').onchange = () => { productFilter = $('filter-product').value; visibleCount = PAGE; renderList(); };
-  $('filter-caller').onchange = () => { callerFilter = $('filter-caller').value; visibleCount = PAGE; renderList(); };
+  if ($('search')) {
+    $('search').value = q;
+    $('search').oninput = () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { if (!$('search')) return; q = $('search').value; visibleCount = PAGE; renderList(); }, 220);
+    };
+  }
+  if ($('filter-status')) $('filter-status').onchange = () => { statusFilter = $('filter-status').value; visibleCount = PAGE; renderList(); };
+  if ($('filter-product')) $('filter-product').onchange = () => { productFilter = $('filter-product').value; visibleCount = PAGE; renderList(); };
+  if ($('filter-caller')) $('filter-caller').onchange = () => { callerFilter = $('filter-caller').value; visibleCount = PAGE; renderList(); };
   if ($('excel-search')) $('excel-search').oninput = () => { excelQuery = $('excel-search').value; renderList(); };
 }
 
@@ -1946,8 +2033,8 @@ function fillFilters() {
   const status = $('filter-status');
   if (!status) return;
   status.innerHTML = `<option value="">All statuses</option>` + STATUS.map((s) => `<option ${s === statusFilter ? 'selected' : ''}>${esc(s)}</option>`).join('');
-  $('filter-product').innerHTML = `<option value="">All products</option>` + products().map((p) => `<option ${p === productFilter ? 'selected' : ''}>${esc(p)}</option>`).join('');
-  if (me.role === 'admin') {
+  if ($('filter-product')) $('filter-product').innerHTML = `<option value="">All products</option>` + products().map((p) => `<option ${p === productFilter ? 'selected' : ''}>${esc(p)}</option>`).join('');
+  if (me.role === 'admin' && $('filter-caller')) {
     $('filter-caller').innerHTML = `<option value="">All callers</option><option value="none" ${callerFilter === 'none' ? 'selected' : ''}>Unassigned</option>` +
       users.map((u) => `<option value="${esc(u.id)}" ${callerFilter === u.id ? 'selected' : ''}>${esc(displayName(u))}</option>`).join('');
   }
@@ -1974,7 +2061,7 @@ function filtered() {
     if (callerFilter && callerFilter !== 'none' && l.assigned_to !== callerFilter) return false;
     if (!needle) return true;
     return [l.name, l.phone, l.place, l.product].join(' ').toLowerCase().includes(needle);
-  }).sort((a, b) => (a.follow_up || '9999').localeCompare(b.follow_up || '9999') || Number(a.id) - Number(b.id));
+  }).sort((a, b) => Number(isCampaignLead(b)) - Number(isCampaignLead(a)) || (a.follow_up || '9999').localeCompare(b.follow_up || '9999') || Number(a.id) - Number(b.id));
 }
 
 function renderKpis() {
@@ -2010,7 +2097,7 @@ function setTab(t) { tab = t; visibleCount = PAGE; selected.clear(); renderTabs(
 function renderList() {
   const list = $('lead-list');
   const meta = $('list-meta');
-  if (!list) return;
+  if (!list || !meta) return;
   const rows = filtered().filter(excelMatch);
   meta.textContent = rows.length + ' lead' + (rows.length === 1 ? '' : 's');
   if (!rows.length && !hasExcelFilter()) {
@@ -2051,6 +2138,7 @@ function cardHtml(l) {
             <h3 class="font-semibold truncate">${esc(l.name || '(no name)')}</h3>
             <span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${BADGE[l.status] || BADGE.New}">${esc(l.status)}</span>
             ${overdue(l) ? '<span class="inline-flex rounded-full bg-rose-600 text-white px-2 py-0.5 text-[11px] font-semibold">Overdue</span>' : ''}
+            ${campaignBadgeHtml(l)}
             ${attemptBadgesHtml(l.id)}
           </div>
           <p class="mt-1 text-sm text-slate-600">${[l.phone, l.place, l.product, l.follow_up ? 'Follow-up ' + l.follow_up : '', me.role === 'admin' ? userName(l.assigned_to) : ''].filter(Boolean).map(esc).join(' · ')}</p>
@@ -2205,6 +2293,7 @@ async function quickStatus(id, kind) {
 }
 
 function openAddLead() {
+  if (typeof breakBlocked === 'function' && breakBlocked()) return;
   const assignField = me.role === 'admin'
     ? `<label class="text-sm">Assign now (optional)<select id="add-assign" class="field mt-1"><option value="">Unassigned Pool</option>${callers().map((u) => `<option value="${esc(u.id)}">${esc(displayName(u))}</option>`).join('')}</select></label>`
     : `<input type="hidden" id="add-assign" value="${esc(me.id)}"><p class="text-sm text-slate-500">This lead will be assigned to you.</p>`;
@@ -2393,7 +2482,7 @@ function assignedStatusMatch(l, name) {
   return l.status === name;
 }
 function remainingPool() {
-  return leads.filter((l) => !l.assigned_to).sort((a, b) => Number(a.pool_serial || a.id) - Number(b.pool_serial || b.id));
+  return leads.filter((l) => !l.assigned_to).sort((a, b) => Number(isCampaignLead(b)) - Number(isCampaignLead(a)) || Number(a.pool_serial || a.id) - Number(b.pool_serial || b.id));
 }
 function nextPoolSerial() {
   const remaining = remainingPool();
@@ -2422,7 +2511,7 @@ function filteredAssigned(source) {
     return [l.name, l.phone, l.place, l.product, userName(l.assigned_to)].join(' ').toLowerCase().includes(needle);
   }).filter(excelMatch);
   if (source) return rows;
-  return rows.sort((a, b) => String(b.assigned_at || b.created_at || '').localeCompare(String(a.assigned_at || a.created_at || '')));
+  return rows.sort((a, b) => Number(isCampaignLead(b)) - Number(isCampaignLead(a)) || String(b.assigned_at || b.created_at || '').localeCompare(String(a.assigned_at || a.created_at || '')));
 }
 const isAdminFollowUp = (l) => l.assigned_to && !closed(l) && (l.status === 'Follow Up' || l.follow_up);
 const isUnattended = (l) => (!l.assigned_to && l.is_reclaimed) || (l.assigned_to && !l.last_called && (l.status === 'New' || l.status === 'Unassigned'));
@@ -2431,7 +2520,7 @@ function adminLeadRows() {
   if (leadView === 'assigned') return filteredAssigned();
   if (leadView === 'followups') return filteredAssigned(leads.filter(isAdminFollowUp));
   if (leadView === 'unattended') return filteredUnassigned(leads.filter(isUnattended));
-  return filteredAssigned(leads).sort((a, b) => Number(a.pool_serial || a.id) - Number(b.pool_serial || b.id));
+  return filteredAssigned(leads).sort((a, b) => Number(isCampaignLead(b)) - Number(isCampaignLead(a)) || Number(a.pool_serial || a.id) - Number(b.pool_serial || b.id));
 }
 function renderAdminLeads(main) {
   const total = leads.length;
@@ -2853,19 +2942,31 @@ function mappedBulkRows() {
   });
 }
 function startBulkUpload() {
-  bulkState = { fileName: '', headers: [], rows: [], map: { name: '', phone: '', place: '', product: '' }, summary: null, insertedIds: [], updateExisting: false, skipped: [] };
+  bulkState = { fileName: '', headers: [], rows: [], map: { name: '', phone: '', place: '', product: '' }, summary: null, insertedIds: [], updateExisting: false, skipped: [], uploadType: 'regular', pendingCampaign: null };
   openBulkUpload();
 }
 function openBulkUpload() {
+  if (typeof breakBlocked === 'function' && breakBlocked()) return;
   openModal(`<div class="p-5"><div class="flex items-center justify-between mb-4"><h2 class="text-2xl font-extrabold">Bulk Upload</h2><button onclick="closeModal()" class="text-slate-500">Close</button></div>
     <p class="text-sm text-slate-500 mb-3">Upload .xlsx, .xls, or .csv. Name and Phone Number are required. Place and Product can be blank. Phone numbers are matched after removing spaces, +91, and leading 0. New leads go to the Unassigned Pool unless you assign them after import.</p>
+    <div class="mb-3 grid gap-2 sm:grid-cols-2">
+      <label class="flex items-start gap-2 rounded-xl border ${bulkState.uploadType !== 'campaign' ? 'border-brand bg-blue-50' : 'border-slate-200 bg-white'} p-3 text-sm">
+        <input type="radio" name="bulk-upload-type" value="regular" ${bulkState.uploadType !== 'campaign' ? 'checked' : ''} onchange="setBulkUploadType('regular')">
+        <span><b>Regular Leads</b><small class="mt-0.5 block text-slate-500">Existing default: duplicate numbers are skipped automatically.</small></span>
+      </label>
+      <label class="flex items-start gap-2 rounded-xl border ${bulkState.uploadType === 'campaign' ? 'border-brand bg-blue-50' : 'border-slate-200 bg-white'} p-3 text-sm">
+        <input type="radio" name="bulk-upload-type" value="campaign" ${bulkState.uploadType === 'campaign' ? 'checked' : ''} onchange="setBulkUploadType('campaign')">
+        <span><b>Campaign Leads (Hot / High Priority)</b><small class="mt-0.5 block text-slate-500">Tagged as Campaign and placed at the top of the caller queue.</small></span>
+      </label>
+    </div>
     <div class="flex flex-wrap gap-2 mb-3">
       <button onclick="downloadSampleTemplate()" class="btn-ghost text-sm">Download Sample Template</button>
     </div>
-    <label class="flex items-center gap-2 text-sm mb-3"><input id="bulk-update-existing" type="checkbox" ${bulkState.updateExisting ? 'checked' : ''} onchange="toggleBulkUpdateExisting(this.checked)"> Update existing leads when the phone number already exists</label>
+    ${bulkState.uploadType === 'campaign' ? '' : `<label class="flex items-center gap-2 text-sm mb-3"><input id="bulk-update-existing" type="checkbox" ${bulkState.updateExisting ? 'checked' : ''} onchange="toggleBulkUpdateExisting(this.checked)"> Update existing leads when the phone number already exists</label>`}
     <input id="bulk-file" type="file" accept=".xlsx,.xls,.csv" class="field" onchange="readBulkFile(this.files[0])">
     <div id="bulk-map" class="mt-3"></div>
     <div id="bulk-preview" class="mt-3"></div>
+    <div id="bulk-dup-confirm" class="mt-3"></div>
     <div id="bulk-summary" class="mt-3"></div>
   </div>`, true);
   if (bulkState.headers.length) renderBulkMap();
@@ -2875,6 +2976,12 @@ function toggleBulkUpdateExisting(on) {
   bulkState.updateExisting = !!on;
   if (bulkState.headers.length) previewBulkMap();
 }
+function setBulkUploadType(type) {
+  bulkState.uploadType = type === 'campaign' ? 'campaign' : 'regular';
+  bulkState.pendingCampaign = null;
+  if (bulkState.uploadType === 'campaign') bulkState.updateExisting = false;
+  openBulkUpload();
+}
 function renderBulkSummary() {
   const box = $('bulk-summary');
   const summary = bulkState.summary;
@@ -2883,8 +2990,12 @@ function renderBulkSummary() {
   box.innerHTML = `<div class="rounded-xl bg-slate-50 p-3 text-sm">
     <div class="font-semibold mb-1">Import summary</div>
     <div>Total rows read: ${summary.total || 0}</div>
+    <div>Duplicates found: ${summary.duplicatesFound ?? skipped}</div>
+    ${summary.actionChosen ? `<div>Action chosen: ${esc(summary.actionChosen)}</div>` : ''}
+    <div>Total imported: ${summary.imported ?? ((summary.inserted || 0) + (summary.updated || 0) + (summary.kept || 0))}</div>
     <div>New leads added: ${summary.inserted || 0}</div>
     ${summary.updated ? `<div>Existing leads updated: ${summary.updated}</div>` : ''}
+    ${summary.kept ? `<div>Existing leads kept and marked Campaign / Hot: ${summary.kept}</div>` : ''}
     <div>Duplicates skipped: ${skipped} <span class="text-slate-500">(${summary.skippedFile || 0} inside file, ${summary.skippedDb || 0} already in database)</span></div>
     <div>Invalid rows: ${summary.invalid || 0}</div>
     ${bulkState.skipped.length ? `<button onclick="downloadSkippedDuplicates()" class="btn-ghost text-sm mt-2">Download skipped duplicate rows</button>` : ''}
@@ -2910,7 +3021,7 @@ async function readBulkFile(file) {
   } catch (e) { return toast('Could not read that file. Use .xlsx, .xls, or .csv.', 'error'); }
   if (!aoa.length) return toast('The file is empty', 'error');
   const headers = (aoa[0] || []).map((h) => String(h || '').trim());
-  bulkState = { fileName: file.name, headers, rows: aoa.slice(1).filter((r) => r.some((c) => String(c || '').trim())), map: guessColumnMap(headers), summary: null, insertedIds: [], updateExisting: !!$('bulk-update-existing')?.checked, skipped: [] };
+  bulkState = { fileName: file.name, headers, rows: aoa.slice(1).filter((r) => r.some((c) => String(c || '').trim())), map: guessColumnMap(headers), summary: null, insertedIds: [], updateExisting: bulkState.uploadType === 'campaign' ? false : !!$('bulk-update-existing')?.checked, skipped: [], uploadType: bulkState.uploadType || 'regular', pendingCampaign: null };
   renderBulkMap();
 }
 function renderBulkMap() {
@@ -2944,38 +3055,76 @@ function previewBulkMap() {
   box.innerHTML = `<p class="text-sm text-slate-600">${ready} ready · ${dupFile} duplicate in file · ${dupDb} already in database · ${rows.filter((r) => r.issue && !['Duplicate in file', 'Already in database', 'Will update'].includes(r.issue)).length} invalid</p>
     <div class="mt-2 max-h-56 overflow-auto rounded-xl ring-1 ring-slate-200"><table class="w-full text-xs"><thead class="bg-slate-50 text-left"><tr><th class="p-2">#</th><th class="p-2">Name</th><th class="p-2">Phone</th><th class="p-2">Place</th><th class="p-2">Product</th><th class="p-2">Check</th></tr></thead>
     <tbody>${rows.slice(0, 80).map((r) => `<tr class="border-t ${r.issue && r.issue !== 'Will update' ? 'bg-rose-50' : r.issue === 'Will update' ? 'bg-amber-50' : ''}"><td class="p-2">${r.i}</td><td class="p-2">${esc(r.name)}</td><td class="p-2">${esc(r.rawPhone || r.phone)}</td><td class="p-2">${esc(r.place || '—')}</td><td class="p-2">${esc(r.product || '—')}</td><td class="p-2">${esc(r.issue || 'Ready')}</td></tr>`).join('')}</tbody></table></div>
-    <button onclick="runBulkImport()" class="btn-primary text-sm mt-3">Import to Unassigned Pool</button>`;
+    <button onclick="runBulkImport()" class="btn-primary text-sm mt-3">${bulkState.uploadType === 'campaign' ? 'Import Campaign Leads' : 'Import to Unassigned Pool'}</button>`;
   return rows;
 }
-async function runBulkImport() {
+function campaignDuplicateCount(rows) {
+  return (rows || []).filter((r) => r.issue === 'Duplicate in file' || r.issue === 'Already in database').length;
+}
+function showCampaignDuplicateConfirm(count) {
+  const box = $('bulk-dup-confirm');
+  if (!box) return;
+  box.innerHTML = `<div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
+    <p class="font-semibold text-amber-950">${count} duplicate numbers found in existing data. Do you want to remove duplicates before uploading?</p>
+    <div class="mt-3 flex flex-wrap gap-2">
+      <button onclick="confirmCampaignImport(true)" class="btn-primary text-sm">Yes (Remove Duplicates)</button>
+      <button onclick="confirmCampaignImport(false)" class="btn-ghost text-sm">No (Keep & Upload All)</button>
+    </div>
+  </div>`;
+}
+async function confirmCampaignImport(removeDuplicates) {
+  bulkState.pendingCampaign = { removeDuplicates: !!removeDuplicates };
+  const box = $('bulk-dup-confirm');
+  if (box) box.innerHTML = '';
+  await runBulkImport(true);
+}
+async function runBulkImport(confirmed) {
   const all = previewBulkMap();
-  const updateExisting = !!bulkState.updateExisting;
-  const skipped = all.filter((r) => r.issue === 'Duplicate in file' || (!updateExisting && r.issue === 'Already in database'));
-  const rows = all.filter((r) => !r.issue || (updateExisting && r.issue === 'Will update'));
+  const campaign = bulkState.uploadType === 'campaign';
+  const updateExisting = !campaign && !!bulkState.updateExisting;
+  const dupCount = campaignDuplicateCount(all);
+  if (campaign && dupCount && !confirmed) {
+    showCampaignDuplicateConfirm(dupCount);
+    return;
+  }
+  const keepDuplicates = campaign && bulkState.pendingCampaign && bulkState.pendingCampaign.removeDuplicates === false;
+  const skipped = keepDuplicates ? [] : all.filter((r) => r.issue === 'Duplicate in file' || (!updateExisting && r.issue === 'Already in database'));
+  const rows = all.filter((r) => {
+    if (!r.name || !/^\d{10}$/.test(r.phone)) return false;
+    if (!r.issue) return true;
+    if (updateExisting && r.issue === 'Will update') return true;
+    if (keepDuplicates && (r.issue === 'Already in database' || r.issue === 'Duplicate in file')) return true;
+    return false;
+  });
   if (!rows.length && !skipped.length) return toast('No valid rows to import', 'error');
   if (!rows.length) {
     bulkState.skipped = skipped;
-    bulkState.summary = { total: all.length, inserted: 0, updated: 0, skippedFile: skipped.filter((r) => r.issue === 'Duplicate in file').length, skippedDb: skipped.filter((r) => r.issue === 'Already in database').length, invalid: all.filter((r) => r.issue && !['Duplicate in file', 'Already in database'].includes(r.issue)).length };
+    bulkState.summary = { total: all.length, inserted: 0, updated: 0, kept: 0, duplicatesFound: dupCount, actionChosen: campaign ? (keepDuplicates ? 'Kept' : 'Removed') : 'Removed', imported: 0, skippedFile: skipped.filter((r) => r.issue === 'Duplicate in file').length, skippedDb: skipped.filter((r) => r.issue === 'Already in database').length, invalid: all.filter((r) => r.issue && !['Duplicate in file', 'Already in database'].includes(r.issue)).length };
     bulkState.insertedIds = [];
     renderBulkSummary();
     return toast('No new leads to add. Duplicate rows were skipped.', 'warn');
   }
   if (assignBusy) return;
   assignBusy = true;
-  const summary = { inserted: 0, updated: 0, duplicates: 0, invalid: 0, ids: [] };
+  const summary = { inserted: 0, updated: 0, duplicates: 0, kept: 0, invalid: 0, ids: [] };
   try {
     for (let i = 0; i < rows.length; i += 150) {
       const chunk = rows.slice(i, i + 150).map((r) => ({ name: r.name, phone: r.phone, place: r.place, product: r.product }));
-      let res = await db.rpc('import_pool_leads', { p_rows: chunk, p_update: updateExisting });
-      if (res.error && /p_update|import_pool_leads|schema cache|Could not find/i.test(res.error.message)) {
+      let res = await db.rpc('import_pool_leads', { p_rows: chunk, p_update: updateExisting, p_campaign: campaign, p_keep_duplicates: keepDuplicates });
+      if (res.error && /p_campaign|p_keep_duplicates|p_update|import_pool_leads|schema cache|Could not find/i.test(res.error.message)) {
+        if (campaign) throw new Error('Run campaign_leads.sql in Supabase before importing Campaign Leads.');
         if (updateExisting) throw new Error('Run phone_dedupe.sql in Supabase before updating existing leads.');
-        res = await db.rpc('import_pool_leads', { p_rows: chunk });
+        res = await db.rpc('import_pool_leads', { p_rows: chunk, p_update: updateExisting });
+        if (res.error && /p_update|import_pool_leads|schema cache|Could not find/i.test(res.error.message)) {
+          res = await db.rpc('import_pool_leads', { p_rows: chunk });
+        }
       }
       if (res.error) throw res.error;
       const part = res.data || {};
       summary.inserted += Number(part.inserted || 0);
       summary.updated += Number(part.updated || 0);
       summary.duplicates += Number(part.duplicates || 0);
+      summary.kept += Number(part.kept || 0);
       summary.invalid += Number(part.invalid || 0);
       summary.ids.push(...(part.ids || []));
     }
@@ -2989,12 +3138,17 @@ async function runBulkImport() {
     total: all.length,
     inserted: summary.inserted,
     updated: summary.updated,
+    kept: summary.kept,
+    duplicatesFound: dupCount,
+    actionChosen: campaign ? (dupCount ? (keepDuplicates ? 'Kept' : 'Removed') : 'None') : 'Removed',
+    imported: summary.inserted + summary.updated + summary.kept,
     skippedFile: skipped.filter((r) => r.issue === 'Duplicate in file').length,
     skippedDb: skipped.filter((r) => r.issue === 'Already in database').length + Math.max(0, summary.duplicates - skipped.filter((r) => r.issue === 'Already in database').length),
     invalid: all.filter((r) => r.issue && !['Duplicate in file', 'Already in database', 'Will update'].includes(r.issue)).length + summary.invalid
   };
   bulkState.insertedIds = summary.ids;
-  toast((summary.inserted || 0) + ' added, ' + ((bulkState.summary.skippedFile || 0) + (bulkState.summary.skippedDb || 0)) + ' duplicates skipped', 'success');
+  bulkState.pendingCampaign = null;
+  toast((summary.inserted || 0) + ' added, ' + (summary.kept || 0) + ' kept, ' + ((bulkState.summary.skippedFile || 0) + (bulkState.summary.skippedDb || 0)) + ' duplicates skipped', 'success');
   await load();
   openBulkUpload();
 }
@@ -3030,12 +3184,14 @@ function renderTeam(main) {
     const callsToday = callRows.filter((c) => c.caller === u.id && inPeriod(c.at, start)).length;
     const due = mine.filter((l) => !closed(l) && l.follow_up && l.follow_up <= todayStr()).length;
     const idle = attendance.filter((a) => a.user_id === u.id && (!start || a.work_date >= start)).reduce((s, a) => s + Number(a.idle_warnings || 0), 0);
+    const strikes = strikeCountFor(u.id);
+    const monthly = typeof monthlyStrikeCount === 'function' ? monthlyStrikeCount(u.id) : strikes;
     const premium = sold.reduce((s, l) => s + Number(l.premium || 0), 0);
     const rate = mine.length ? Math.round((soldAll.length / mine.length) * 100) : 0;
     const work = attendance.filter((a) => a.user_id === u.id && (!start || a.work_date >= start)).reduce((s, a) => s + Number(a.working_seconds || 0), 0);
     const brk = attendance.filter((a) => a.user_id === u.id && (!start || a.work_date >= start)).reduce((s, a) => s + Number(a.break_seconds || 0), 0);
     const excess = attendance.filter((a) => a.user_id === u.id && (!start || a.work_date >= start)).reduce((s, a) => s + Number(a.excess_break_seconds || 0), 0);
-    return { u, leads: mine.length, callsToday, due, sold: sold.length, idle, premium, rate, work, brk, excess };
+    return { u, leads: mine.length, callsToday, due, sold: sold.length, idle, strikes, monthly, premium, rate, work, brk, excess };
   });
   main.innerHTML = `
     <div class="mb-4">
@@ -3046,14 +3202,14 @@ function renderTeam(main) {
     <div class="flex flex-wrap gap-2 mb-3">${['Today','This Week','This Month','All Time'].map((p) => `<button onclick="setPeriod('${p}')" class="tab-chip ${p === reportPeriod ? 'tab-chip-on' : 'tab-chip-off'}">${p}</button>`).join('')}</div>
     ${reminderCountsHtml()}
     <div class="panel table-wrap">
-      <table class="data-table"><thead><tr><th>Caller</th><th>Leads</th><th>Calls</th><th>Due</th><th>Sold</th><th>Conv.</th><th>Work</th><th>Break</th><th>Idle</th><th>Premium</th></tr></thead>
-      <tbody>${rows.map((r) => `<tr class="cursor-pointer hover:bg-blue-50" onclick="openTeamDrill('${r.u.id}')"><td class="font-medium text-brand">${esc(displayName(r.u))}</td><td class="tabular">${r.leads}</td><td class="tabular">${r.callsToday}</td><td class="tabular">${r.due}</td><td class="tabular">${r.sold}</td><td class="tabular">${r.rate}%</td><td class="tabular">${formatDuration(r.work)}</td><td class="tabular">${formatHoursMins(r.brk)}${r.excess ? ` <span class="text-rose-600">+${formatHoursMins(r.excess)}</span>` : ''}</td><td class="tabular">${r.idle}</td><td class="tabular">${inr(r.premium)}</td></tr>`).join('')}</tbody></table>
+      <table class="data-table"><thead><tr><th>Caller</th><th>Leads</th><th>Calls</th><th>Due</th><th>Sold</th><th>Conv.</th><th>Work</th><th>Break</th><th>Today</th><th>Month</th><th>Idle</th><th>Premium</th><th></th></tr></thead>
+      <tbody>${rows.map((r) => `<tr class="cursor-pointer hover:bg-blue-50" onclick="openTeamDrill('${r.u.id}')"><td class="font-medium text-brand">${esc(displayName(r.u))}</td><td class="tabular">${r.leads}</td><td class="tabular">${r.callsToday}</td><td class="tabular">${r.due}</td><td class="tabular">${r.sold}</td><td class="tabular">${r.rate}%</td><td class="tabular">${formatDuration(r.work)}</td><td class="tabular">${formatHoursMins(r.brk)}${r.excess ? ` <span class="text-rose-600">+${formatHoursMins(r.excess)}</span>` : ''}</td><td class="tabular"><span class="strike-pill${r.strikes >= 3 ? ' is-hot' : r.strikes ? ' is-warn' : ''}">${r.strikes}</span></td><td class="tabular">${r.monthly}</td><td class="tabular">${r.idle}</td><td class="tabular">${inr(r.premium)}</td><td>${typeof callerLockedToday === 'function' && callerLockedToday(r.u.id) ? `<button onclick="event.stopPropagation(); unlockCallerDay('${r.u.id}')" class="text-brand font-semibold">Unlock login</button>` : ''}</td></tr>`).join('')}</tbody></table>
     </div>
     <div id="team-drill">${teamDrillId ? teamDrillHtml() : ''}</div>
     <div class="mt-4 grid gap-3 lg:grid-cols-2">
       <div class="panel p-4">
-        <h3 class="font-semibold mb-2">Idle warnings today</h3>
-        ${activity.filter((a) => a.kind === 'idle_warning' && istParts(new Date(a.at)).date === todayStr()).map((a) => `<div class="text-sm py-1 border-b border-[#e2e8f0]">${esc(userName(a.user_id))} · ${esc(a.detail || 'Idle')} · ${esc(new Date(a.at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }))}</div>`).join('') || '<p class="text-sm text-slate-500">No idle warnings today.</p>'}
+        <h3 class="font-semibold mb-2">Strike history today</h3>
+        ${(typeof strikeEvents !== 'undefined' ? strikeEvents : []).filter((e) => e.work_date === todayStr()).slice(0, 12).map((e) => `<div class="text-sm py-1 border-b border-[#e2e8f0]">${esc(userName(e.user_id))} · Strike ${esc(e.daily_count)} · Month ${esc(e.monthly_count)} · ${esc(e.reason || 'Idle')} · ${esc(e.created_at ? new Date(e.created_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) : '')}</div>`).join('') || activity.filter((a) => a.kind === 'idle_warning' && istParts(new Date(a.at)).date === todayStr()).map((a) => `<div class="text-sm py-1 border-b border-[#e2e8f0]">${esc(userName(a.user_id))} · ${esc(a.detail || 'Idle')} · ${esc(new Date(a.at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }))}</div>`).join('') || '<p class="text-sm text-slate-500">No strikes recorded today.</p>'}
         <h3 class="font-semibold mt-4 mb-2">Automatic reports sent to manager</h3>
         ${managerAlerts.filter((a) => a.work_date === todayStr() || istParts(new Date(a.created_at)).date === todayStr()).map((a) => `<div class="text-sm py-1 border-b border-[#e2e8f0]"><b>${esc(userName(a.user_id))}</b> · ${esc(a.title)} · ${esc(a.detail)} · ${esc(new Date(a.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</div>`).join('') || '<p class="text-sm text-slate-500">No strike-3 reports today.</p>'}
       </div>
@@ -3083,11 +3239,14 @@ function exportTeamDrill() {
 }
 function teamDrillHtml() {
   const u = users.find((x) => x.id === teamDrillId);
+  if (!u) return '';
   const rows = leads.filter((l) => l.assigned_to === teamDrillId).filter(excelMatch)
     .sort((a, b) => String(b.last_called || b.assigned_at || '').localeCompare(String(a.last_called || a.assigned_at || '')));
+  const strikes = strikeCountFor(u.id);
   return `<div class="mt-4">
     <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-      <h3 class="font-semibold">${esc(displayName(u))} · daily call / lead table</h3>
+      <h3 class="font-semibold">${esc(displayName(u))} · daily call / lead table <span class="strike-pill${strikes >= 3 ? ' is-hot' : strikes ? ' is-warn' : ''}">Today ${strikes}</span> <span class="strike-pill">Month ${typeof monthlyStrikeCount === 'function' ? monthlyStrikeCount(u.id) : strikes}</span></h3>
+      <div class="panel p-3 mb-3">${typeof strikeHistoryHtml === 'function' ? strikeHistoryHtml(u.id, 8) : ''}</div>
       <div class="flex gap-2">
         <button onclick="exportTeamDrill()" class="btn-ghost text-sm">Export</button>
         <button onclick="teamDrillId=''; renderTeam($('main'))" class="btn-ghost text-sm">Close</button>
@@ -3190,7 +3349,7 @@ async function renderReports(main) {
       <button onclick="exportStaffReport('xlsx')" class="btn-ghost text-sm">Export XLSX</button>
     </div>
     <div class="panel table-wrap">
-      <table class="data-table"><thead><tr><th>Telecaller</th><th>Working hours</th><th>Calls</th><th>Break</th><th>Excess</th><th>Converted</th><th>Interested</th><th>Not Interested</th><th></th></tr></thead>
+      <table class="data-table"><thead><tr><th>Telecaller</th><th>Working hours</th><th>Calls</th><th>Break</th><th>Excess</th><th>Converted</th><th>Interested</th><th>Not Interested</th><th>Today strikes</th><th>Month strikes</th><th></th></tr></thead>
       <tbody>${reportRows.map((r) => `<tr>
         <td class="font-medium">${esc(r.name)}</td>
         <td class="tabular">${formatDuration(r.working_seconds)}</td>
@@ -3200,6 +3359,8 @@ async function renderReports(main) {
         <td class="tabular">${r.converted}</td>
         <td class="tabular">${r.interested}</td>
         <td class="tabular">${r.not_interested}</td>
+        <td class="tabular">${typeof dailyStrikeCount === 'function' ? dailyStrikeCount(r.user_id) : 0}</td>
+        <td class="tabular">${typeof monthlyStrikeCount === 'function' ? monthlyStrikeCount(r.user_id) : 0}</td>
         <td><button onclick="exportStaffReport('csv', '${esc(r.user_id)}')" class="text-brand font-semibold text-sm">Export</button></td>
       </tr>`).join('')}</tbody></table>
     </div>`;
@@ -3263,7 +3424,7 @@ function renderUsers(main) {
     </div>
     <div class="panel table-wrap">
       <table class="data-table"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Phone</th><th>Status</th><th></th></tr></thead>
-      <tbody>${rows.map((u) => `<tr><td class="font-medium">${esc(displayName(u))}</td><td>${esc(u.username)}</td><td>${esc(u.role)}</td><td>${esc(u.phone || '—')}</td><td><span class="rounded-full px-2 py-0.5 text-xs font-semibold ${u.active ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}">${u.active ? 'Active' : 'Inactive'}</span></td><td class="text-right whitespace-nowrap"><button onclick="openUserForm('${u.id}')" class="text-ink font-semibold mr-3">Edit</button>${u.id === me.id ? '' : `<button onclick="openDeleteUser('${u.id}')" class="text-rose-600 font-semibold">Delete</button>`}</td></tr>`).join('')}</tbody></table>
+      <tbody>${rows.map((u) => `<tr><td class="font-medium">${esc(displayName(u))}</td><td>${esc(u.username)}</td><td>${esc(u.role)}</td><td>${esc(u.phone || '—')}</td><td><span class="rounded-full px-2 py-0.5 text-xs font-semibold ${u.active ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}">${u.active ? 'Active' : 'Inactive'}</span></td><td class="text-right whitespace-nowrap">${u.role === 'caller' && typeof callerLockedToday === 'function' && callerLockedToday(u.id) ? `<button onclick="unlockCallerDay('${u.id}')" class="text-brand font-semibold mr-3">Unlock login</button>` : ''}<button onclick="openUserForm('${u.id}')" class="text-ink font-semibold mr-3">Edit</button>${u.id === me.id ? '' : `<button onclick="openDeleteUser('${u.id}')" class="text-rose-600 font-semibold">Delete</button>`}</td></tr>`).join('')}</tbody></table>
     </div>`;
   $('user-search').oninput = () => { userQuery = $('user-search').value; keepFocus('user-search', () => renderUsers(main)); };
   $('user-status').onchange = () => { userStatus = $('user-status').value; renderUsers(main); };
@@ -3588,6 +3749,7 @@ function shouldBeatActive() {
 }
 async function showIdleWarning() {
   if (idleOpen || !workStarted() || onBreak) return;
+  if (typeof canFireIdleStrike === 'function' && !canFireIdleStrike()) return;
   const uid = me.id;
   presence = { ...presence, working_seconds: workingSecondsNow(), online: false };
   presenceTick = Date.now();
@@ -3617,6 +3779,7 @@ function paintIdle(strike, counted) {
   idleOpen = true;
   idleStrike = Math.max(idleStrike, Number(strike) || 0);
   idleCounted = !!counted && strike > 0;
+  if (idleCounted && typeof persistLocalStrike === 'function') persistLocalStrike(strike);
   reminderOpen.clear();
   renderReminderStack();
   const tone = !idleCounted ? 'bg-slate-700' : strike >= 3 ? 'bg-rose-600' : strike === 2 ? 'bg-orange-500' : 'bg-amber-500';
@@ -3655,7 +3818,8 @@ async function resumeWorking() {
     idleBanner.innerHTML = '';
     closeModal();
     lastActivitySave = 0;
-    markActive(true);
+    if (typeof armStrikeTimer === 'function') armStrikeTimer();
+    else markActive(true);
     toast('Welcome back. Keep calling.', 'success');
     renderShell();
     syncMobileAlertPill();
@@ -3692,11 +3856,12 @@ function paintClocks() {
     breakOver.className = 'mt-3 rounded-xl bg-rose-600 text-white px-3 py-2 text-sm font-semibold';
     breakOver.textContent = 'Exceeding Limit Warning · overtime ' + formatDuration(excessBreakSeconds());
   }
+  if (typeof paintBreakTimers === 'function') paintBreakTimers();
 }
 function checkIdle() {
   syncPresencePills();
   if (!me || me.role !== 'caller' || idleOpen || onBreak || loading || !workStarted()) return;
-  if (Date.now() - lastActivity >= idleTimeoutMs()) showIdleWarning();
+  if (typeof canFireIdleStrike === 'function' ? canFireIdleStrike() : Date.now() - lastActivity >= idleTimeoutMs()) showIdleWarning();
 }
 function defaultFollowUpTime() {
   return hhmm(settings.shift_start) || '09:30';
@@ -3984,6 +4149,9 @@ function startTrackers() {
   stopTrackers();
   lastActivity = Date.now();
   if (isCaller() && workStarted()) restoreActivity();
+  if (typeof restoreStrikeArm === 'function') restoreStrikeArm();
+  if (typeof ensureStrikeArmed === 'function') ensureStrikeArmed();
+  if (typeof bindBreakLock === 'function') bindBreakLock();
   ACTIVITY_EVENTS.forEach((ev) => window.addEventListener(ev, onUserActivity, { passive: true }));
   idleTimer = setInterval(checkIdle, 10000);
   let syncs = 0;
@@ -4003,7 +4171,7 @@ function startTrackers() {
 }
 function onUserActivity() {
   if (idleOpen || onBreak) return;
-  if (workStarted() && !loading && Date.now() - lastActivity >= idleTimeoutMs()) { showIdleWarning(); return; }
+  if (workStarted() && !loading && (typeof canFireIdleStrike === 'function' ? canFireIdleStrike() : Date.now() - lastActivity >= idleTimeoutMs())) { showIdleWarning(); return; }
   lastActivity = Date.now();
   if (workStarted()) rememberActivity();
 }
@@ -4014,8 +4182,10 @@ function stopTrackers() {
   clearTimeout(searchTimer);
   idleTimer = syncTimer = presenceTimer = workClockTimer = null;
   idleOpen = false;
-  idleBanner.classList.add('hidden');
-  idleBanner.innerHTML = '';
+  if (idleBanner) {
+    idleBanner.classList.add('hidden');
+    idleBanner.innerHTML = '';
+  }
   stopReminderWatch();
 }
 
@@ -4466,12 +4636,13 @@ async function heartbeat(active = true) {
   }
   const wasStarted = workStarted();
   applyPresence(res.data);
+  if (typeof syncBreakModeFromPresence === 'function') syncBreakModeFromPresence();
   if (wasStarted && !workStarted() && !endingShift) { renderShell(); checkFollowUpReminders(); }
   if (workStarted() && workState.idle_paused_at && !idleOpen && !onBreak && !loading) paintIdle(mobileAlertCount(), inWorkingHours());
 }
 async function refreshQueue() {
   const res = await db.rpc('get_caller_queue');
-  queueRows = res.error ? [] : (res.data || []);
+  queueRows = orderQueueRows(res.error ? [] : (res.data || []));
   if (queueIndex >= queueRows.length) queueIndex = 0;
 }
 function todayCalls() {
@@ -4525,7 +4696,7 @@ function renderCallerDashboard(main) {
       <div class="panel p-4">
         <div class="page-kicker">QUEUE</div>
         <h3 class="text-lg font-extrabold mt-1">Start Work</h3>
-        <p class="mt-2 text-sm text-slate-500">${queueRows.length} lead${queueRows.length === 1 ? '' : 's'} in today's queue. Order: follow-ups, yesterday's unanswered, then fresh leads.</p>
+        <p class="mt-2 text-sm text-slate-500">${queueRows.length} lead${queueRows.length === 1 ? '' : 's'} in today's queue. Order: follow-ups, Campaign / Hot leads, yesterday's unanswered, then fresh leads.</p>
         <div class="mt-4 flex flex-col gap-2">
           <button id="start-work-btn" onclick="startWork()" class="btn-primary w-full" ${onBreak ? 'disabled' : ''}><i data-lucide="play" class="w-4 h-4"></i> ${workStarted() ? (idleOpen ? 'Resume Working' : 'Continue Working') : 'Start Work'}</button>
           <button id="break-btn" onclick="toggleBreak()" class="btn-ghost w-full" ${!workStarted() && !onBreak ? 'disabled' : ''}>${onBreak ? 'Resume from break' : 'Go to Break'}</button>
@@ -4564,12 +4735,19 @@ async function toggleBreak() {
     if (res.error) return toast(res.error.message, 'error');
     idleOpen = false;
     idleBanner.classList.add('hidden');
+    idleBanner.innerHTML = '';
     applyPresence(res.data);
     onBreak = typeof res.data?.on_break === 'boolean' ? res.data.on_break : starting;
     lastActivitySave = 0;
-    markActive(false);
     closeModal();
-    toast(starting ? 'Break started. Active Worked Time paused.' : 'Back online.', starting ? 'warn' : 'success');
+    if (starting) {
+      if (typeof enterBreakMode === 'function') enterBreakMode();
+      toast('Break started. Active Worked Time paused.', 'warn');
+    } else {
+      if (typeof exitBreakMode === 'function') exitBreakMode();
+      else if (typeof armStrikeTimer === 'function') armStrikeTimer();
+      toast('Back online.', 'success');
+    }
     renderShell();
     checkFollowUpReminders();
   } finally {
@@ -4578,6 +4756,7 @@ async function toggleBreak() {
 }
 async function startWork() {
   if (workBusy || !isCaller()) return;
+  if (typeof breakBlocked === 'function' && breakBlocked('Resume from your break before starting work.')) return;
   if (onBreak) return toast('Resume from your break first', 'warn');
   if (idleOpen) await resumeWorking();
   if (idleOpen) return;
@@ -4604,6 +4783,7 @@ function currentQueueLead() {
   return queueRows[queueIndex] || null;
 }
 function openQueueCard() {
+  if (typeof breakBlocked === 'function' && breakBlocked('Resume from your break before opening the lead queue.')) return;
   const l = currentQueueLead();
   if (!l) {
     queueOpen = false;
@@ -4635,11 +4815,13 @@ function openQueueCard() {
           <h2 class="text-2xl font-extrabold mt-1">${esc(l.name || 'Lead')}</h2>
         </div>
         <span class="rounded-full ${isFollow ? 'bg-emerald-700 text-white' : 'bg-blue-50 text-brand'} px-2.5 py-1 text-xs font-semibold">${esc(l.lead_type || 'Fresh')}</span>
+        ${campaignBadgeHtml(campaignLeadOf(l))}
       </div>
       <div class="rounded-2xl ${isFollow ? 'bg-emerald-50 ring-2 ring-emerald-500' : 'bg-slate-50'} p-4 text-sm space-y-1">
         <div><b>Phone:</b> ${esc(l.phone)}</div>
         <div><b>Product:</b> ${esc(l.product || '—')}</div>
         <div><b>Lead Type:</b> ${esc(l.lead_type || 'Fresh')}</div>
+        ${isCampaignLead(campaignLeadOf(l)) ? '<div><b>Priority:</b> Campaign / Hot</div>' : ''}
         ${isFollow && full.follow_up ? `<div><b>Follow-up:</b> ${esc(full.follow_up)} ${esc(hhmm(full.follow_up_time) || defaultFollowUpTime())} IST</div>` : ''}
         ${full.remarks ? `<div class="break-words"><b>Last note:</b> ${esc(full.remarks)}</div>` : ''}
         <div class="flex flex-wrap gap-2 pt-1">${attemptBadgesHtml(l.id)}</div>
@@ -4757,10 +4939,10 @@ function renderCallHistory(main) {
         return `<tr><td>${esc(lead.name || '—')}</td><td>${esc(lead.phone || '—')}</td><td>${esc(statusLabel(c.status))}</td><td class="tabular">${esc(formatCallClock(c.duration_seconds || 0))}</td><td><span class="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold">Total ${stats.total}</span> <span class="inline-flex rounded-full bg-rose-50 text-rose-700 px-2 py-0.5 text-[11px] font-semibold">Missed ${stats.missed}</span></td><td>${esc(c.remarks || c.remark || '—')}</td><td>${esc(userName(c.caller))}</td><td>${esc(new Date(c.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</td></tr>`;
       }).join('') || '<tr><td colspan="8" class="text-slate-500">No calls logged yet.</td></tr>'}</tbody></table>
     </div>`;
-  $('history-search').oninput = () => { historyQuery = $('history-search').value; keepFocus('history-search', () => renderCallHistory(main)); };
-  $('history-date').onchange = () => { historyDate = $('history-date').value; renderCallHistory(main); };
+  if ($('history-search')) $('history-search').oninput = () => { historyQuery = $('history-search').value; keepFocus('history-search', () => renderCallHistory(main)); };
+  if ($('history-date')) $('history-date').onchange = () => { historyDate = $('history-date').value; renderCallHistory(main); };
   if ($('history-caller')) $('history-caller').onchange = () => { historyCaller = $('history-caller').value; renderCallHistory(main); };
-  $('history-status').onchange = () => { historyStatus = $('history-status').value; renderCallHistory(main); };
+  if ($('history-status')) $('history-status').onchange = () => { historyStatus = $('history-status').value; renderCallHistory(main); };
 }
 function renderProfile(main) {
   main.innerHTML = `
@@ -4781,6 +4963,7 @@ function renderProfile(main) {
           <button onclick="changeOwnPassword()" class="btn-primary">Update password</button>
         </div>
       </div>
+      ${typeof profileStrikePanelHtml === 'function' ? profileStrikePanelHtml() : ''}
       <div class="panel p-4 lg:col-span-2">
         <h3 class="font-semibold mb-3">Follow-up reminders</h3>
         <div class="grid gap-3">
@@ -4810,6 +4993,7 @@ async function saveProfilePhoto() {
   renderShell();
 }
 async function changeOwnPassword() {
+  if (!$('pw-current') || !$('pw-next') || !$('pw-confirm')) return;
   const current = $('pw-current').value;
   const next = $('pw-next').value;
   const confirm = $('pw-confirm').value;
@@ -4826,15 +5010,7 @@ async function changeOwnPassword() {
 
 async function logout() {
   if (!me) return loginView();
-  if (isCaller()) {
-    try { await fetchWorkState(); } catch (e) {}
-    const p = workNow();
-    if (p.task_pending) {
-      paintWorkBanner(true);
-      openModal(`<div class="p-5"><div class="rounded-xl bg-amber-50 text-amber-900 ring-1 ring-amber-200 p-4"><h2 class="font-semibold">Minimum task pending</h2><p class="mt-2 text-sm">Complete ${p.remaining_calls} more call${p.remaining_calls === 1 ? '' : 's'} (${p.completed_calls} of ${p.min_calls_required} done) to sign out. If you need to leave now, ask a manager to override today's minimum task.</p></div><button onclick="closeModal()" class="btn-primary mt-4 w-full">Keep working</button></div>`);
-      return;
-    }
-  }
+  if (isCaller() && typeof callerLogout === 'function') return callerLogout();
   await endSession('manual');
 }
 async function endSession(reason, message) {
@@ -4872,6 +5048,8 @@ async function endSession(reason, message) {
   loginView(message || '');
 }
 function resetSessionState() {
+  if (typeof clearSignOutTimer === 'function') clearSignOutTimer();
+  if (modalRoot) modalRoot.innerHTML = '';
   closeModal();
   resetWorkState();
   if (window.HealthEstimator) HealthEstimator.reset();
@@ -4906,6 +5084,7 @@ Object.assign(window, {
   changeQupUser, changeQupYear, changeQupQuarter, updateQupMonth, toggleQupOverride,
   updateQupSlab, addQupSlab, removeQupSlab, saveQupCalendar, saveQupAdmin,
   startWork, toggleBreak, syncQueueForm, saveQueueFeedback, saveProfilePhoto, changeOwnPassword,
+  ...(typeof openAppChat === 'function' ? { openAppChat, hideBreakPopup } : {}),
   openAchievers, exportAchievers, applyReportFilters, resetReportWeek, exportStaffReport,
   setExcelFilter, setLeadView, assignNextBatch, assignFromTo, openTeamDrill, saveCompanyLogo,
   ackManagerAlert, exportExcelRows, togglePoolSelect, reclaimPoolLeads, openReassignLead,
@@ -4913,9 +5092,11 @@ Object.assign(window, {
   openRescheduleReminder, saveRescheduleReminder, saveReminderPrefs,
   runHealthEstimate, importHealthRateBatch,
   continueToQueue, leaveQueue, loadTeamWork, confirmTaskOverride, saveTaskOverride,
+  confirmCallerLogout, finishCallerSignOut, unlockCallerDay,
   openPremiumFromCall, returnToFeedback,
   findDuplicateLeads, confirmRemoveDuplicateLeads, removeDuplicateLeads,
-  toggleBulkUpdateExisting, downloadSkippedDuplicates, startCallTimer
+  toggleBulkUpdateExisting, downloadSkippedDuplicates, startCallTimer,
+  setBulkUploadType, confirmCampaignImport
 });
 
 function renderHealthEstimator(main) {

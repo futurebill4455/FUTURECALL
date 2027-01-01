@@ -159,7 +159,9 @@ async function checkLoginWindow(profile) {
     if (res.error) throw res.error;
     if (res.data) settings = { ...DEFAULT_SETTINGS, ...res.data };
     const state = await fetchWorkState();
-    return state.allowed ? '' : loginBlockMessage(state);
+    if (!state.allowed) return loginBlockMessage(state);
+    if (typeof checkCallerDayLock === 'function') return await checkCallerDayLock(profile);
+    return '';
   } catch (e) {
     return 'Could not check your shift timings. Check your internet connection and try again.';
   } finally {
@@ -359,6 +361,7 @@ async function beginWorkSession() {
   }
   lastActivity = Date.now();
   writeLocalWork({ last_activity: lastActivity });
+  if (typeof armStrikeTimer === 'function') armStrikeTimer();
   return true;
 }
 
@@ -411,11 +414,11 @@ function continueToQueue(firstId, skip) {
   const ids = new Set(pending.map((l) => l.id));
   const rest = queueRows.filter((l) => !ids.has(l.id) && !(skip && l.lead_type === 'Follow-up'));
   if (skip) {
-    queueRows = rest;
+    queueRows = typeof orderQueueRows === 'function' ? orderQueueRows(rest) : rest;
   } else {
     pending.forEach((l) => { if (followUpIsDue(l)) deferredReminders.add(followUpSlotKey(l)); });
-    if (firstId) pending.sort((a, b) => (b.id === firstId) - (a.id === firstId));
-    queueRows = [...pending, ...rest];
+    queueRows = typeof orderQueueRows === 'function' ? orderQueueRows([...pending, ...rest]) : [...pending, ...rest];
+    if (firstId) queueRows.sort((a, b) => (b.id === firstId) - (a.id === firstId));
   }
   followQueueOpen = false;
   openQueueFromStart();

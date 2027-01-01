@@ -3678,6 +3678,7 @@ alter table crm_settings drop constraint if exists crm_settings_min_calls_requir
 alter table crm_settings add constraint crm_settings_min_calls_required_check
   check (min_calls_required between 0 and 10000);
 
+alter table caller_presence add column if not exists last_break_ended_at timestamptz;
 alter table work_sessions add column if not exists started_at timestamptz;
 alter table work_sessions add column if not exists ended_at timestamptz;
 alter table work_sessions add column if not exists end_reason text;
@@ -4245,9 +4246,9 @@ begin
         duration_seconds = greatest(0, floor(extract(epoch from (now() - started_at)))::int)
     where user_id = uid and ended_at is null;
   update caller_presence
-    set on_break = false, break_started_at = null, online = false, last_active_at = now(), tick_at = now()
+    set on_break = false, break_started_at = null, last_break_ended_at = now(), online = false, last_active_at = now(), tick_at = now()
     where user_id = uid;
-  update work_sessions set paused = false, updated_at = now()
+  update work_sessions set paused = false, idle_paused_at = null, updated_at = now()
     where user_id = uid and work_date = ist_today();
   insert into activity_logs (user_id, kind, detail) values (uid, 'break_end', 'Break ended');
   return heartbeat_presence(true);
@@ -5498,6 +5499,7 @@ $$;
 
 drop function if exists send_chat_message(text, uuid, boolean);
 drop function if exists send_chat_message(text, uuid, boolean, uuid[]);
+drop function if exists send_chat_message(boolean, text, uuid, uuid[]);
 
 create or replace function send_chat_message(
   p_message text,
@@ -5770,5 +5772,549 @@ grant execute on function chat_directory() to authenticated, service_role;
 grant execute on function send_chat_message(text, uuid, boolean, uuid[]) to authenticated, service_role;
 grant execute on function mark_chat_read(uuid) to authenticated, service_role;
 grant execute on function log_call(bigint, text, date, numeric, text, time, text, text, timestamptz, timestamptz, int) to authenticated, service_role;
+
+notify pgrst, 'reload schema';
+
+-- Campaign / Hot lead priority (campaign_leads.sql).
+-- Campaign / Hot lead priority for bulk upload and caller queues.
+-- Safe to re-run. Included at the end of migration.sql.
+
+alter table leads add column if not exists is_campaign_lead boolean not null default false;
+alter table leads add column if not exists priority_level int not null default 0;
+alter table leads add column if not exists lead_source text;
+
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'leads' and column_name = 'source'
+  ) then
+    update leads
+    set lead_source = coalesce(nullif(lead_source, ''), source, 'import')
+    where lead_source is null;
+  else
+    update leads
+    set lead_source = coalesce(nullif(lead_source, ''), 'import')
+    where lead_source is null;
+  end if;
+end
+$$;
+
+create index if not exists leads_priority_level_idx
+  on leads (priority_level desc, id);
+create index if not exists leads_campaign_queue_idx
+  on leads (assigned_to, priority_level desc, id)
+  where is_campaign_lead = true;
+
+drop function if exists get_caller_queue();
+
+create or replace function get_caller_queue()
+returns table (
+  id bigint,
+  name text,
+  phone text,
+  product text,
+  status text,
+  follow_up date,
+  remarks text,
+  lead_type text,
+  queue_rank int,
+  is_campaign_lead boolean,
+  priority_level int
+)
+language plpgsql
+stable
+security invoker
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  today date := ist_today();
+begin
+  if uid is null or not is_active() then
+    raise exception 'Not allowed';
+  end if;
+  return query
+  select q.id, q.name, q.phone, q.product, q.status, q.follow_up, q.remarks, q.lead_type, q.queue_rank, q.is_campaign_lead, q.priority_level
+  from (
+    select l.id, l.name, l.phone, l.product, l.status, l.follow_up, l.remarks,
+      coalesce(l.is_campaign_lead, false) as is_campaign_lead,
+      coalesce(l.priority_level, 0) as priority_level,
+      case
+        when l.follow_up = today and l.status not in ('Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call') then 'Follow-up'
+        when coalesce(l.is_campaign_lead, false)
+          and l.status not in ('Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call')
+          and (l.last_called is null or (timezone('Asia/Kolkata', l.last_called))::date < today) then 'Campaign'
+        when l.status in ('No Answer','Busy') and l.last_called is not null
+          and (timezone('Asia/Kolkata', l.last_called))::date = today - 1 then 'Not Attending'
+        when l.status = 'New' then 'Fresh'
+        else null
+      end as lead_type,
+      case
+        when l.follow_up = today and l.status not in ('Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call')
+          and coalesce(l.is_campaign_lead, false) then 0
+        when l.follow_up = today and l.status not in ('Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call') then 1
+        when coalesce(l.is_campaign_lead, false)
+          and l.status not in ('Closed - Sold','Closed - Not Interested','Wrong Number','Do Not Call')
+          and (l.last_called is null or (timezone('Asia/Kolkata', l.last_called))::date < today) then 2
+        when l.status in ('No Answer','Busy') and l.last_called is not null
+          and (timezone('Asia/Kolkata', l.last_called))::date = today - 1 then 3
+        when l.status = 'New' then 4
+        else 9
+      end as queue_rank
+    from leads l
+    where l.assigned_to = uid
+  ) q
+  where q.lead_type is not null
+  order by q.queue_rank, q.priority_level desc, q.follow_up nulls last, q.id;
+end
+$$;
+
+drop function if exists import_pool_leads(jsonb);
+drop function if exists import_pool_leads(jsonb, boolean);
+drop function if exists import_pool_leads(jsonb, boolean, boolean, boolean);
+
+create or replace function import_pool_leads(
+  p_rows jsonb,
+  p_update boolean default false,
+  p_campaign boolean default false,
+  p_keep_duplicates boolean default false
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  item jsonb;
+  v_name text;
+  v_phone text;
+  v_raw text;
+  v_place text;
+  v_product text;
+  v_id bigint;
+  v_keep bigint;
+  inserted int := 0;
+  updated int := 0;
+  duplicates int := 0;
+  kept int := 0;
+  invalid int := 0;
+  inserted_ids bigint[] := '{}';
+  kept_ids bigint[] := '{}';
+  seen text[] := '{}';
+  campaign_on boolean := coalesce(p_campaign, false);
+  keep_dups boolean := campaign_on and coalesce(p_keep_duplicates, false);
+begin
+  if auth.uid() is null or not is_admin() then
+    raise exception 'Admin only';
+  end if;
+  if p_rows is null or jsonb_typeof(p_rows) <> 'array' then
+    raise exception 'No rows to import';
+  end if;
+
+  for item in select value from jsonb_array_elements(p_rows)
+  loop
+    v_name := nullif(trim(coalesce(item->>'name', '')), '');
+    v_raw := coalesce(item->>'phone', '');
+    v_phone := normalize_phone(v_raw);
+    v_place := nullif(trim(coalesce(item->>'place', '')), '');
+    v_product := nullif(trim(coalesce(item->>'product', '')), '');
+
+    if v_name is null or v_phone !~ '^\d{10}$' then
+      invalid := invalid + 1;
+      continue;
+    end if;
+    if v_phone = any (seen) then
+      duplicates := duplicates + 1;
+      continue;
+    end if;
+    seen := seen || v_phone;
+
+    if phone_is_dnc(v_phone) then
+      duplicates := duplicates + 1;
+      continue;
+    end if;
+
+    v_keep := pick_duplicate_keeper(v_phone);
+
+    if v_keep is not null then
+      if keep_dups then
+        update leads
+        set
+          is_campaign_lead = true,
+          priority_level = greatest(coalesce(priority_level, 0), 100),
+          lead_source = 'Campaign'
+        where id = v_keep;
+        kept := kept + 1;
+        kept_ids := kept_ids || v_keep;
+      elsif p_update then
+        update leads
+        set
+          name = coalesce(v_name, name),
+          place = coalesce(v_place, place),
+          product = coalesce(v_product, product)
+        where id = v_keep;
+        updated := updated + 1;
+      else
+        duplicates := duplicates + 1;
+      end if;
+      continue;
+    end if;
+
+    begin
+      insert into leads (
+        name, phone, phone_normalized, place, product, assigned_to, status, source,
+        is_reclaimed, is_campaign_lead, priority_level, lead_source
+      )
+      values (
+        v_name, v_phone, v_phone, v_place, v_product, null, 'New',
+        case when campaign_on then 'Campaign' else 'import' end,
+        false, campaign_on, case when campaign_on then 100 else 0 end,
+        case when campaign_on then 'Campaign' else 'import' end
+      )
+      returning id into v_id;
+      inserted := inserted + 1;
+      inserted_ids := inserted_ids || v_id;
+    exception when unique_violation then
+      duplicates := duplicates + 1;
+    end;
+  end loop;
+
+  return jsonb_build_object(
+    'inserted', inserted,
+    'updated', updated,
+    'duplicates', duplicates,
+    'kept', kept,
+    'invalid', invalid,
+    'ids', to_jsonb(inserted_ids),
+    'kept_ids', to_jsonb(kept_ids)
+  );
+end
+$$;
+
+revoke execute on function get_caller_queue() from public, anon;
+revoke execute on function import_pool_leads(jsonb, boolean, boolean, boolean) from public, anon;
+grant execute on function get_caller_queue() to authenticated, service_role;
+grant execute on function import_pool_leads(jsonb, boolean, boolean, boolean) to authenticated, service_role;
+
+-- Break-mode persistence helpers. Safe to re-run.
+-- Break start/end already live on caller_presence and break_sessions (Asia/Kolkata work_date).
+
+alter table caller_presence add column if not exists last_break_ended_at timestamptz;
+
+create or replace function end_break()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+begin
+  if uid is null or not is_active() then
+    raise exception 'Not allowed';
+  end if;
+  if is_admin() then
+    return jsonb_build_object('online', true, 'working_seconds', 0, 'on_break', false,
+      'break_seconds', 0, 'excess_break_seconds', 0, 'idle_strike_count', 0, 'work', work_policy_for(uid));
+  end if;
+  perform heartbeat_presence(false);
+  if not exists (select 1 from caller_presence where user_id = uid and on_break) then
+    return heartbeat_presence(true);
+  end if;
+  update break_sessions
+    set ended_at = now(),
+        duration_seconds = greatest(0, floor(extract(epoch from (now() - started_at)))::int)
+    where user_id = uid and ended_at is null;
+  update caller_presence
+    set on_break = false, break_started_at = null, last_break_ended_at = now(),
+        online = false, last_active_at = now(), tick_at = now()
+    where user_id = uid;
+  update work_sessions set paused = false, idle_paused_at = null, updated_at = now()
+    where user_id = uid and work_date = ist_today();
+  insert into activity_logs (user_id, kind, detail) values (uid, 'break_end', 'Break ended');
+  return heartbeat_presence(true);
+end
+$$;
+
+create or replace function record_idle_warning()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  rec attendance%rowtype;
+  w work_sessions%rowtype;
+  pol jsonb;
+  strike int := 0;
+  uname text;
+  fname text;
+  summary text;
+  brk int := 0;
+  work int := 0;
+  counted boolean := false;
+  ended timestamptz;
+  idle_min int := 15;
+begin
+  if uid is null or not is_active() then
+    raise exception 'Not allowed';
+  end if;
+  if is_admin() then
+    return jsonb_build_object('strike', 0, 'counted', false, 'idle_warnings', 0, 'idle_strike_count', 0,
+      'break_seconds', 0, 'working_seconds', 0, 'manager_alert', false);
+  end if;
+
+  perform heartbeat_presence(false);
+  select * into w from work_sessions where user_id = uid and work_date = ist_today() for update;
+  select * into rec from attendance where user_id = uid and work_date = ist_today();
+  pol := work_policy_for(uid);
+  select last_break_ended_at into ended from caller_presence where user_id = uid;
+  select greatest(1, coalesce(idle_timeout_min, 15)) into idle_min from crm_settings where id = 1;
+
+  -- Never count a strike while on break, or before the idle window after resume.
+  if w.started_at is not null and w.ended_at is null and w.idle_paused_at is null
+     and not exists (select 1 from caller_presence where user_id = uid and on_break)
+     and (ended is null or ended <= now() - make_interval(mins => idle_min)) then
+    update work_sessions set idle_paused_at = now(), paused = true, updated_at = now()
+      where user_id = uid and work_date = ist_today();
+
+    if pol->>'phase' = 'in_shift' then
+      counted := true;
+      insert into attendance (user_id, work_date, login_at, last_active_at, status, auto_approved, idle_warnings, idle_strike_count)
+      values (uid, ist_today(), now(), now(), 'Present', false, 1, 1)
+      on conflict (user_id, work_date) do update
+        set idle_warnings = attendance.idle_warnings + 1,
+            idle_strike_count = attendance.idle_strike_count + 1,
+            last_active_at = now()
+      returning * into rec;
+      update caller_presence set idle_strike_count = rec.idle_strike_count, online = false where user_id = uid;
+      insert into activity_logs (user_id, kind, detail)
+      values (uid, 'idle_warning', 'Strike ' || rec.idle_strike_count || ' · inactive during working hours');
+    end if;
+  end if;
+
+  strike := coalesce(rec.idle_strike_count, 0);
+  brk := coalesce(rec.break_seconds, 0);
+  work := coalesce(rec.working_seconds, 0);
+
+  if counted and strike = 3 then
+    select username, full_name into uname, fname from profiles where id = uid;
+    summary := coalesce(nullif(trim(fname), ''), uname, 'Telecaller')
+      || ' reached strike 3 (3rd time during working hours). Idle warnings today: '
+      || rec.idle_warnings
+      || '. Working time: ' || work || 's. Break time: ' || brk || 's.';
+    insert into manager_alerts (user_id, work_date, strike_count, title, detail, break_seconds, working_seconds, idle_warnings)
+    values (uid, ist_today(), strike, 'Automatic Report Sent to Manager', summary, brk, work, rec.idle_warnings);
+    insert into activity_logs (user_id, kind, detail)
+    values (uid, 'manager_alert', 'Automatic Report Sent to Manager · ' || summary);
+  end if;
+
+  return jsonb_build_object(
+    'strike', strike,
+    'counted', counted,
+    'idle_warnings', coalesce(rec.idle_warnings, 0),
+    'idle_strike_count', strike,
+    'break_seconds', brk,
+    'working_seconds', work,
+    'manager_alert', counted and strike = 3
+  );
+end
+$$;
+
+revoke execute on function end_break() from public, anon;
+revoke execute on function record_idle_warning() from public, anon;
+grant execute on function end_break() to authenticated, service_role;
+grant execute on function record_idle_warning() to authenticated, service_role;
+
+notify pgrst, 'reload schema';
+
+-- Strike history and same-day re-login lock
+-- Strike history, daily/monthly counts, and telecaller same-day re-login lock.
+-- Safe to run more than once. Does not change Admin/Manager 24/7 access.
+
+create table if not exists strike_events (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references profiles(id) on delete cascade,
+  work_date date not null,
+  month_key text not null,
+  daily_count int not null check (daily_count >= 0),
+  monthly_count int not null check (monthly_count >= 0),
+  reason text not null default 'Inactive during working hours',
+  created_at timestamptz not null default now()
+);
+create index if not exists strike_events_user_date_idx on strike_events (user_id, work_date desc, created_at desc);
+create index if not exists strike_events_month_idx on strike_events (user_id, month_key);
+
+create table if not exists caller_day_locks (
+  user_id uuid not null references profiles(id) on delete cascade,
+  work_date date not null,
+  locked_at timestamptz not null default now(),
+  unlocked_at timestamptz,
+  unlocked_by uuid references profiles(id) on delete set null,
+  primary key (user_id, work_date)
+);
+create index if not exists caller_day_locks_date_idx on caller_day_locks (work_date, unlocked_at);
+
+alter table strike_events enable row level security;
+alter table caller_day_locks enable row level security;
+
+drop policy if exists strike_events_read on strike_events;
+create policy strike_events_read on strike_events
+  for select to authenticated
+  using ((select is_admin()) or ((select is_active()) and user_id = (select auth.uid())));
+
+drop policy if exists caller_day_locks_read on caller_day_locks;
+create policy caller_day_locks_read on caller_day_locks
+  for select to authenticated
+  using ((select is_admin()) or ((select is_active()) and user_id = (select auth.uid())));
+
+grant select on strike_events to authenticated;
+grant select on caller_day_locks to authenticated;
+revoke all on strike_events from anon, public;
+revoke all on caller_day_locks from anon, public;
+
+create or replace function log_strike_event()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  new_count int;
+  old_count int;
+  month_total int;
+begin
+  new_count := coalesce(new.idle_strike_count, 0);
+  old_count := case when tg_op = 'INSERT' then 0 else coalesce(old.idle_strike_count, 0) end;
+  if new_count <= old_count then
+    return new;
+  end if;
+  select coalesce(sum(idle_strike_count), 0) into month_total
+  from attendance
+  where user_id = new.user_id
+    and work_date >= date_trunc('month', new.work_date::timestamp)::date
+    and work_date < (date_trunc('month', new.work_date::timestamp) + interval '1 month')::date;
+  insert into strike_events (user_id, work_date, month_key, daily_count, monthly_count, reason, created_at)
+  values (
+    new.user_id,
+    new.work_date,
+    to_char(new.work_date, 'YYYY-MM'),
+    new_count,
+    month_total,
+    'Strike ' || new_count || ' · inactive during working hours',
+    now()
+  );
+  return new;
+end
+$$;
+
+drop trigger if exists attendance_strike_event on attendance;
+create trigger attendance_strike_event
+after insert or update of idle_strike_count on attendance
+for each row execute function log_strike_event();
+
+insert into strike_events (user_id, work_date, month_key, daily_count, monthly_count, reason, created_at)
+select
+  a.user_id,
+  a.work_date,
+  to_char(a.work_date, 'YYYY-MM'),
+  g.n,
+  (
+    select coalesce(sum(a2.idle_strike_count), 0)
+    from attendance a2
+    where a2.user_id = a.user_id
+      and a2.work_date >= date_trunc('month', a.work_date::timestamp)::date
+      and a2.work_date <= a.work_date
+  ),
+  'Strike ' || g.n || ' · inactive during working hours',
+  coalesce(a.last_active_at, a.login_at, now())
+from attendance a
+cross join lateral generate_series(1, greatest(coalesce(a.idle_strike_count, 0), 0)) as g(n)
+where coalesce(a.idle_strike_count, 0) > 0
+  and not exists (
+    select 1 from strike_events e
+    where e.user_id = a.user_id and e.work_date = a.work_date and e.daily_count = g.n
+  );
+
+create or replace function lock_caller_day()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  today date := ist_today();
+begin
+  if uid is null or not is_active() then
+    raise exception 'Not allowed';
+  end if;
+  if is_admin() then
+    return jsonb_build_object('locked', false, 'exempt', true);
+  end if;
+  insert into caller_day_locks (user_id, work_date, locked_at, unlocked_at, unlocked_by)
+  values (uid, today, now(), null, null)
+  on conflict (user_id, work_date) do update
+    set locked_at = now(), unlocked_at = null, unlocked_by = null;
+  return jsonb_build_object('locked', true, 'work_date', today);
+end
+$$;
+
+create or replace function caller_day_lock_status()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  rec caller_day_locks%rowtype;
+begin
+  if uid is null then
+    raise exception 'Not allowed';
+  end if;
+  if is_admin() then
+    return jsonb_build_object('locked', false, 'exempt', true);
+  end if;
+  select * into rec from caller_day_locks where user_id = uid and work_date = ist_today();
+  return jsonb_build_object(
+    'locked', rec.user_id is not null and rec.unlocked_at is null,
+    'work_date', ist_today(),
+    'locked_at', rec.locked_at,
+    'unlocked_at', rec.unlocked_at
+  );
+end
+$$;
+
+create or replace function unlock_caller_day(p_user uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or not is_admin() then
+    raise exception 'Not allowed';
+  end if;
+  if p_user is null then
+    raise exception 'Telecaller is required';
+  end if;
+  insert into caller_day_locks (user_id, work_date, locked_at, unlocked_at, unlocked_by)
+  values (p_user, ist_today(), now(), now(), auth.uid())
+  on conflict (user_id, work_date) do update
+    set unlocked_at = now(), unlocked_by = auth.uid();
+  return jsonb_build_object('locked', false, 'user_id', p_user, 'work_date', ist_today());
+end
+$$;
+
+revoke execute on function log_strike_event() from public, anon, authenticated;
+revoke execute on function lock_caller_day() from public, anon;
+revoke execute on function caller_day_lock_status() from public, anon;
+revoke execute on function unlock_caller_day(uuid) from public, anon;
+grant execute on function lock_caller_day() to authenticated, service_role;
+grant execute on function caller_day_lock_status() to authenticated, service_role;
+grant execute on function unlock_caller_day(uuid) to authenticated, service_role;
 
 notify pgrst, 'reload schema';

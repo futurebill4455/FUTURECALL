@@ -1,0 +1,31 @@
+.strike-warm,
+body.strike-warm,
+#app-shell.strike-warm { background: #fff4e8 !important; }
+.strike-warm .panel,
+#app-shell.strike-warm .panel { background: #fffaf4; }
+.strike-warm-hot,
+body.strike-warm-hot,
+#app-shell.strike-warm-hot { background: #efc4a4 !important; color: #0f172a; }
+.strike-warm-hot .panel,
+#app-shell.strike-warm-hot .panel { background: #fff7f0; color: #0f172a; }
+.strike-warm-hot .page-title,
+.strike-warm-hot .font-extrabold,
+.strike-warm-hot .text-ink { color: #0f172a; }
+.signout-card { padding: 1.15rem 1.15rem 1.25rem; }
+.signout-card.is-good { background: #ecfdf5; color: #064e3b; }
+.signout-card.is-warn { background: #9a3412; color: #fff7ed; }
+.signout-kicker { font-size: .68rem; font-weight: 800; letter-spacing: .16em; }
+.signout-title { margin-top: .35rem; font-size: 1.28rem; font-weight: 800; }
+.signout-copy { margin-top: .4rem; font-size: .88rem; }
+.signout-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-top: .9rem; }
+.signout-tile { min-width: 0; border-radius: .8rem; padding: .62rem .7rem; background: rgba(255,255,255,.78); color: #0f172a; }
+.signout-card.is-warn .signout-tile { background: rgba(255,247,237,.16); color: #fff7ed; }
+.signout-tile span { display: block; font-size: .62rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; line-height: 1.25; opacity: .82; }
+.signout-tile b { display: block; margin-top: .22rem; font-size: 1.2rem; line-height: 1.15; overflow-wrap: anywhere; }
+.signout-tile:last-child { grid-column: 1 / -1; }
+@media (min-width: 640px) {
+  .signout-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .signout-tile:last-child { grid-column: auto; }
+}
+.signout-exit { margin-top: 1rem; width: 100%; border: 0; border-radius: .9rem; padding: .75rem 1rem; font-weight: 800; background: #0f172a; color: #fff; }
+.signout-card.is-warn .signout-exit { background: #fff7ed; color: #9a3412; }

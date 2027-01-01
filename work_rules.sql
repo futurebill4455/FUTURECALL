@@ -30,6 +30,7 @@ alter table crm_settings drop constraint if exists crm_settings_min_calls_requir
 alter table crm_settings add constraint crm_settings_min_calls_required_check
   check (min_calls_required between 0 and 10000);
 
+alter table caller_presence add column if not exists last_break_ended_at timestamptz;
 alter table work_sessions add column if not exists started_at timestamptz;
 alter table work_sessions add column if not exists ended_at timestamptz;
 alter table work_sessions add column if not exists end_reason text;
@@ -597,9 +598,9 @@ begin
         duration_seconds = greatest(0, floor(extract(epoch from (now() - started_at)))::int)
     where user_id = uid and ended_at is null;
   update caller_presence
-    set on_break = false, break_started_at = null, online = false, last_active_at = now(), tick_at = now()
+    set on_break = false, break_started_at = null, last_break_ended_at = now(), online = false, last_active_at = now(), tick_at = now()
     where user_id = uid;
-  update work_sessions set paused = false, updated_at = now()
+  update work_sessions set paused = false, idle_paused_at = null, updated_at = now()
     where user_id = uid and work_date = ist_today();
   insert into activity_logs (user_id, kind, detail) values (uid, 'break_end', 'Break ended');
   return heartbeat_presence(true);
