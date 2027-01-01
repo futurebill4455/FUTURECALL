@@ -132,11 +132,14 @@ function breakBannerHtml() {
   if (!isBreakLocked()) return '';
   const excess = typeof excessBreakSeconds === 'function' ? excessBreakSeconds() : 0;
   return `<div id="break-banner" class="break-banner${excess ? ' is-over' : ''}" role="status">
-    <div class="break-banner-row">
-      <div class="break-banner-copy">
-        <div class="break-banner-kicker">ON BREAK</div>
-        <div class="break-banner-title">Break countdown · <span data-break-remain>${formatHoursMins(remainingBreakSeconds())}</span> remaining</div>
+    <div class="break-banner-stack">
+      <div class="break-banner-meta-row">
+        <span class="break-banner-kicker">ON BREAK</span>
         <div class="break-banner-meta">Elapsed <b data-break-clock class="tabular">${formatDuration(breakSecondsNow())}</b> · Allowance ${formatHoursMins(allowedBreakMinutes() * 60)}${excess ? ' · Overtime ' + formatDuration(excess) : ''}</div>
+      </div>
+      <div class="break-banner-countdown">
+        <div class="break-banner-countdown-label">Break countdown</div>
+        <div class="break-banner-remain"><span data-break-remain>${formatHoursMins(remainingBreakSeconds())}</span> remaining</div>
       </div>
       <div class="break-banner-actions">
         ${breakAllowButtonsHtml(true)}

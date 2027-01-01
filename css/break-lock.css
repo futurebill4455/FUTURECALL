@@ -50,24 +50,62 @@
   color: #fff;
   box-shadow: 0 10px 24px rgba(30, 94, 255, 0.22);
   padding: 0.85rem 1rem;
+  overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
 }
 .break-banner.is-over { background: #be123c; }
-.break-banner-row {
+.break-banner-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.break-banner-meta-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.65rem 0.9rem;
+  gap: 8px;
+  min-width: 0;
 }
-.break-banner-copy { min-width: 0; flex: 1; }
 .break-banner-kicker {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  padding: 0.18rem 0.55rem;
   font-size: 0.65rem;
   letter-spacing: 0.16em;
   font-weight: 800;
-  opacity: 0.88;
 }
-.break-banner-title { font-weight: 800; font-size: 0.98rem; }
-.break-banner-meta { font-size: 0.75rem; opacity: 0.95; margin-top: 0.15rem; }
-.break-banner-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.break-banner-meta {
+  min-width: 0;
+  font-size: 0.75rem;
+  opacity: 0.95;
+  overflow-wrap: anywhere;
+}
+.break-banner-countdown { min-width: 0; }
+.break-banner-countdown-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0.9;
+}
+.break-banner-remain {
+  margin-top: 0.12rem;
+  font-weight: 800;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  min-width: 0;
+}
+.break-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+  min-width: 0;
+}
 .break-allow-btn,
 .break-resume-btn {
   border: 0;
@@ -76,6 +114,7 @@
   padding: 0.45rem 0.8rem;
   font-size: 0.78rem;
   font-weight: 800;
+  flex-shrink: 0;
 }
 .break-allow-btn { background: rgba(255, 255, 255, 0.16); color: #fff; }
 .break-allow-btn.is-on { background: #fff; color: #1e5eff; }
@@ -162,8 +201,9 @@ body.is-on-break .safe-bottom { padding-bottom: calc(96px + env(safe-area-inset-
     width: auto;
     height: min(34rem, calc(100vh - 9.4rem));
   }
-  .break-banner { margin: 0.55rem 0.65rem 0; }
-  .break-allow-btn, .break-resume-btn { min-height: 44px; }
+  .break-banner { margin: 0.55rem 0.65rem 0; padding: 0.8rem 0.85rem; }
+  .break-banner-remain { font-size: 1rem; }
+  .break-allow-btn, .break-resume-btn { min-height: 44px; flex-shrink: 0; }
   .break-lock-nav button { min-height: 44px; }
 }
 @media (min-width: 1024px) {
